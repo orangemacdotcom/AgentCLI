@@ -44,10 +44,20 @@ final class AgentOptionsStore {
 
     /// Bump when the lookup prompt or schema changes so old answers are re-read.
     private let promptVersion = "3"
+    /// Guards cache, waiting, failures and generation. Only quick work happens while it's held:
+    /// file reads, hashing and disk writes are done outside it, so the picker never waits on them.
     private let queue = DispatchQueue(label: "AgentOptionsStore")
+    /// Writes the cache file, in the order the changes were made.
+    private let ioQueue = DispatchQueue(label: "AgentOptionsStore.io", qos: .utility)
     private var cache: [String: CacheEntry] = [:]
     private var waiting: [String: [(Result<[RunOption], Error>) -> Void]] = [:]
     private var failures: [String: Failure] = [:]
+    /// Bumped by clearCache, so a lookup already running doesn't write its old answer back.
+    private var generation = 0
+    /// Each agent's fingerprint, reused while its files' sizes and dates stay the same, so
+    /// drawing the agent list doesn't read and hash every definition again.
+    private var fingerprints: [String: (stamp: String, value: String)] = [:]
+    private let fingerprintLock = NSLock()
 
     private init() { cache = loadCache() }
 
@@ -59,79 +69,147 @@ final class AgentOptionsStore {
     }
     private var cacheURL: URL { Self.supportDirectory.appendingPathComponent("agent-options.json") }
 
+    /// Posted on main whenever a lookup starts or finishes, so the picker can update its markers.
+    static let didChange = Notification.Name("AgentOptionsStoreDidChange")
+
+    enum Status { case ready, reading, failed, unknown }
+
+    /// Where an agent's options are kept. Your own agents keep their name; project and plugin
+    /// agents use their file, so a project's copy of "qa" and yours don't replace each other.
+    private func key(for agent: Agent) -> String {
+        guard agent.source != nil, let file = agent.fileURL else { return agent.id }
+        return file.path
+    }
+
     // MARK: Public
+
+    /// Where this agent's run options stand, for the marker in the agent list.
+    func status(for agent: Agent) -> Status {
+        let k = key(for: agent)
+        let fp = fingerprint(for: agent)
+        return queue.sync {
+            if let fp, cache[k]?.fingerprint == fp { return .ready }
+            if waiting[k] != nil { return .reading }
+            if let fp, failureLocked(k, fp) != nil { return .failed }
+            return .unknown
+        }
+    }
 
     /// Options already worked out for this exact definition, without asking Claude.
     func cachedOptions(for agent: Agent) -> [RunOption]? {
         guard let fp = fingerprint(for: agent) else { return nil }
-        return queue.sync { cache[agent.id].flatMap { $0.fingerprint == fp ? $0.options : nil } }
+        let k = key(for: agent)
+        return queue.sync { cache[k].flatMap { $0.fingerprint == fp ? $0.options : nil } }
     }
 
-    /// A recent failure for this exact definition, if there is one.
-    private func recentFailure(for agent: Agent) -> Error? {
-        guard let fp = fingerprint(for: agent) else { return nil }
-        return queue.sync {
-            guard let f = failures[agent.id], f.fingerprint == fp,
-                  Date().timeIntervalSince(f.date) < failureMemory else { return nil }
-            return f.error
-        }
+    /// A recent failure for this exact definition. Call on `queue`.
+    private func failureLocked(_ k: String, _ fp: String) -> Error? {
+        guard let f = failures[k], f.fingerprint == fp,
+              Date().timeIntervalSince(f.date) < failureMemory else { return nil }
+        return f.error
     }
 
     /// Returns cached options (or a recent failure), or asks Claude (once at a time per agent).
-    /// `forceRefresh` (the ↻ button) always asks again. Completion runs on main.
-    func options(for agent: Agent, forceRefresh: Bool = false,
+    /// `forceRefresh` (the ↻ button) always asks again. `background` lookups run at low
+    /// priority. Completion runs on main.
+    func options(for agent: Agent, forceRefresh: Bool = false, background: Bool = false,
                  completion: @escaping (Result<[RunOption], Error>) -> Void) {
-        if !forceRefresh, let cached = cachedOptions(for: agent) {
-            DispatchQueue.main.async { completion(.success(cached)) }
+        enum Next { case done(Result<[RunOption], Error>), joined, start(generation: Int) }
+        let k = key(for: agent)
+        let fp = fingerprint(for: agent)
+        // Checking the cache and joining a running lookup happen together, so a lookup that
+        // finishes in between can't lead to a second (paid) one.
+        let next: Next = queue.sync {
+            if !forceRefresh, let fp {
+                if let e = cache[k], e.fingerprint == fp { return .done(.success(e.options)) }
+                if let error = failureLocked(k, fp) { return .done(.failure(error)) }
+            }
+            let isFirst = waiting[k] == nil
+            waiting[k, default: []].append(completion)
+            return isFirst ? .start(generation: generation) : .joined
+        }
+        let gen: Int
+        switch next {
+        case .done(let result):
+            DispatchQueue.main.async { completion(result) }
             return
-        }
-        if !forceRefresh, let error = recentFailure(for: agent) {
-            DispatchQueue.main.async { completion(.failure(error)) }
+        case .joined:
             return
+        case .start(let g):
+            gen = g
         }
-        let first: Bool = queue.sync {
-            let isFirst = waiting[agent.id] == nil
-            waiting[agent.id, default: []].append(completion)
-            return isFirst
-        }
-        guard first else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = self.lookUp(agent)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: Self.didChange, object: nil) }
+        DispatchQueue.global(qos: background ? .utility : .userInitiated).async {
+            // The answer is filed under the fingerprint of the files Claude actually read, so an
+            // edit made while it was reading still gets read again.
+            let (sentFingerprint, result) = self.lookUp(agent)
             let callbacks: [(Result<[RunOption], Error>) -> Void] = self.queue.sync {
-                if let fp = self.fingerprint(for: agent) {
+                if gen == self.generation, let sentFingerprint {
                     switch result {
                     case .success(let opts):
-                        self.cache[agent.id] = CacheEntry(fingerprint: fp, options: opts, date: Date())
-                        self.failures[agent.id] = nil
-                        self.saveCache()
+                        self.cache[k] = CacheEntry(fingerprint: sentFingerprint, options: opts, date: Date())
+                        self.failures[k] = nil
+                        self.saveCacheLocked()
                     case .failure(let error):
-                        self.failures[agent.id] = Failure(fingerprint: fp, error: error, date: Date())
+                        self.failures[k] = Failure(fingerprint: sentFingerprint, error: error, date: Date())
                     }
                 }
-                return self.waiting.removeValue(forKey: agent.id) ?? []
+                return self.waiting.removeValue(forKey: k) ?? []
             }
-            DispatchQueue.main.async { callbacks.forEach { $0(result) } }
+            DispatchQueue.main.async {
+                callbacks.forEach { $0(result) }
+                NotificationCenter.default.post(name: Self.didChange, object: nil)
+            }
         }
     }
 
-    /// Quietly works out options for agents that have none cached, one at a time.
+    /// At most this many background lookups run at once, across every prefetch. Each is a
+    /// short `claude -p` call.
+    private let prefetchSlots = DispatchSemaphore(value: 3)
+
+    /// Quietly works out options for agents that have none cached, a few at a time.
     /// Agents whose lookup failed recently are skipped until the hour is up or their files change.
+    /// Project agents are skipped too: they come from whatever folder you open, maybe a repo
+    /// you just cloned, so their definitions go to Claude only when you choose one.
+    /// Safe to call often: agents already cached or already being read are skipped.
     func prefetch(_ agents: [Agent]) {
-        let missing = agents.filter {
-            $0.cliName != nil && cachedOptions(for: $0) == nil && recentFailure(for: $0) == nil
-        }
-        guard !missing.isEmpty else { return }
-        DispatchQueue.global(qos: .utility).async {
-            for agent in missing {
-                let done = DispatchSemaphore(value: 0)
-                self.options(for: agent) { _ in done.signal() }
-                done.wait()
-            }
+        guard AppSettings.shared.useClaudeForRunOptions else { return }
+        DispatchQueue.global(qos: .utility).async { self.prefetchNow(agents) }
+    }
+
+    private func prefetchNow(_ agents: [Agent]) {
+        let missing = agents.filter { $0.cliName != nil && $0.source != "project" && status(for: $0) == .unknown }
+        for agent in missing {
+            prefetchSlots.wait()
+            // A lookup that's already running (from the picker or an earlier prefetch)
+            // just gets another callback, so nothing is read twice.
+            options(for: agent, background: true) { _ in self.prefetchSlots.signal() }
         }
     }
 
+    /// Main thread only.
+    private var lastPrefetchAll: Date?
+
+    /// Prefetches every agent in ~/.claude/agents and installed plugins, if run options are
+    /// turned on in Settings. Called at launch and when the app comes forward (at most once a
+    /// minute), so a new tab usually finds its options already worked out. Call on main.
+    func prefetchAll(force: Bool = false) {
+        guard AppSettings.shared.useClaudeForRunOptions else { return }
+        if !force, let last = lastPrefetchAll, Date().timeIntervalSince(last) < 60 { return }
+        lastPrefetchAll = Date()
+        DispatchQueue.global(qos: .utility).async { self.prefetchNow(AgentCatalog.load()) }
+    }
+
+    /// Forgets every answer and reads them all again ("Re-read All Agents' Options").
     func clearCache() {
-        queue.sync { cache = [:]; failures = [:]; saveCache() }
+        queue.sync {
+            cache = [:]
+            failures = [:]
+            generation += 1
+            saveCacheLocked()
+        }
+        NotificationCenter.default.post(name: Self.didChange, object: nil)
+        prefetchAll(force: true)
     }
 
     // MARK: Last choice per agent
@@ -159,11 +237,49 @@ final class AgentOptionsStore {
     }
 
     private func fingerprint(for agent: Agent) -> String? {
+        guard let file = agent.fileURL else { return nil }
+        let stamp = ([agent.id, file.path] + [file, agent.baseFileURL, rosterURL].compactMap { $0 }.map { url in
+            let a = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let date = (a?[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? -1
+            let size = (a?[.size] as? NSNumber)?.int64Value ?? -1
+            return "\(date)|\(size)"
+        }).joined(separator: "\n")
+        let k = key(for: agent)
+        fingerprintLock.lock()
+        let known = fingerprints[k]
+        fingerprintLock.unlock()
+        if let known, known.stamp == stamp { return known.value }
         guard let parts = sources(for: agent) else { return nil }
+        let value = fingerprint(of: parts, for: agent)
+        fingerprintLock.lock()
+        fingerprints[k] = (stamp, value)
+        fingerprintLock.unlock()
+        return value
+    }
+
+    private func fingerprint(of parts: [(name: String, data: Data)], for agent: Agent) -> String {
         var hasher = SHA256()
         hasher.update(data: Data(promptVersion.utf8))
-        for p in parts { hasher.update(data: Data(p.name.utf8)); hasher.update(data: p.data) }
+        for p in parts {
+            hasher.update(data: Data(p.name.utf8))
+            hasher.update(data: p.name == "README.txt" ? rosterNotes(p.data, for: agent) : p.data)
+        }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Only the roster paragraphs that mention this agent count toward its fingerprint, so
+    /// editing the notes about one agent doesn't re-read (and pay for) every agent's options.
+    private func rosterNotes(_ data: Data, for agent: Agent) -> Data {
+        guard let text = String(data: data, encoding: .utf8) else { return data }
+        let names = Set([agent.id, agent.cliName, agent.displayName]
+            .compactMap { $0?.lowercased() }
+            .flatMap { [$0, String($0.split(separator: ":").last ?? Substring($0))] }
+            .filter { $0.count > 1 })
+        let mentions = text.components(separatedBy: "\n\n").filter { paragraph in
+            let lower = paragraph.lowercased()
+            return names.contains { lower.contains($0) }
+        }
+        return Data(mentions.joined(separator: "\n\n").utf8)
     }
 
     private static let schema = """
@@ -190,8 +306,14 @@ final class AgentOptionsStore {
     - At most 6 options, most common first, demo last.
     """
 
-    private func lookUp(_ agent: Agent) -> Result<[RunOption], Error> {
-        guard let parts = sources(for: agent) else { return .failure(LookupError.noDefinition) }
+    /// Asks Claude for the agent's options. Also returns the fingerprint of the files it sent.
+    private func lookUp(_ agent: Agent) -> (String?, Result<[RunOption], Error>) {
+        guard let parts = sources(for: agent) else { return (nil, .failure(LookupError.noDefinition)) }
+        let fp = fingerprint(of: parts, for: agent)
+        return (fp, ask(parts))
+    }
+
+    private func ask(_ parts: [(name: String, data: Data)]) -> Result<[RunOption], Error> {
         var input = Self.instructions + "\n"
         for p in parts {
             let label = p.name == "README.txt" ? "roster notes: README.txt" : "file: \(p.name)"
@@ -257,7 +379,11 @@ final class AgentOptionsStore {
         return c
     }
 
-    private func saveCache() {
-        if let data = try? JSONEncoder().encode(cache) { try? data.write(to: cacheURL, options: .atomic) }
+    /// Call on `queue`. The write itself happens on `ioQueue`, outside the lock.
+    private func saveCacheLocked() {
+        let snapshot = cache, url = cacheURL
+        ioQueue.async {
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: url, options: .atomic) }
+        }
     }
 }

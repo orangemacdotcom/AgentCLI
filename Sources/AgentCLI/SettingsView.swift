@@ -195,10 +195,16 @@ private struct SessionsPane: View {
                 Toggle("Close the tab when Claude exits normally", isOn: $settings.closeTabOnExit)
                 Text("For example after you type quit or /exit. If Claude stops with an error, the tab stays open so you can read it.")
                     .font(.caption).foregroundStyle(.secondary)
+                Toggle("Notify me when a session needs me", isOn: $settings.notifyWhenNeeded)
+                Text("When Claude asks for permission or input, rings the bell, or ends in a tab you aren't looking at. Click the notification to open that tab.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Reopen tabs after quitting", isOn: $settings.reopenTabs)
+                Text("Next time Agent CLI opens, each running tab comes back with its agent and folder, and picks up its conversation where it left off.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Agent run options") {
                 Toggle("Ask Claude to work out each agent's run options", isOn: $settings.useClaudeForRunOptions)
-                Text("After you pick an agent, the app offers the ways its definition says it can run (for example one issue, all, or loop). Claude reads the definition once with the small Haiku model, with no tools, and the result is reused until the agent's files change.")
+                Text("After you pick an agent, the app offers the ways its definition says it can run (for example one issue, all, or loop). To have them ready, the app sends every agent's definition to Claude (the small Haiku model, with no tools) in the background when it opens, and again only when an agent's files change. Turn this off to send nothing.")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Spacer()

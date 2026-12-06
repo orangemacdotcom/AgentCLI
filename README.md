@@ -10,6 +10,7 @@
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
 ![Xcode 26](https://img.shields.io/badge/Xcode-26-147EFB?logo=xcode&logoColor=white)
 [![Latest release](https://img.shields.io/github/v/release/orangemacdotcom/AgentCLI?label=release&color=F26B1D)](https://github.com/orangemacdotcom/AgentCLI/releases/latest)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **[⬇︎ Download Agent CLI for macOS](https://github.com/orangemacdotcom/AgentCLI/releases/latest/download/Agent-CLI.zip)**<br>
 <sub>Universal (Apple silicon and Intel) · macOS 13 or later · Notarized by Apple · <a href="#release-notes">What's new</a></sub>
@@ -25,16 +26,22 @@ Agent CLI wraps the [Claude Code](https://docs.claude.com/en/docs/claude-code) c
 - **Pick an agent for every tab.** Each new tab asks which agent to run and how to run it, then starts `claude --agent <name>` in a full terminal.
 - **Sessions outlive the window.** Close the window and your sessions keep working in the background. Bring them back from the menu bar at any time.
 
+> [!NOTE]
+> Yes, this is a graphical app whose whole job is to run a command-line tool. We know. The terminal is still right there in every tab; Agent CLI just saves you from remembering which agent takes which flags, and gives your long-running sessions somewhere to live besides a pile of Terminal windows.
+
 ## Features
 
 | Feature | Description |
 | --- | --- |
-| **Agent picker** | Lists the agents in `~/.claude/agents`, the same files `claude --agent` reads. Your most-used agents come first, then the rest alphabetically. **Claude** starts a plain session with no agent. |
+| **Agent picker** | Lists the agents `claude --agent` can run: yours in `~/.claude/agents`, the project folder's `.claude/agents` (marked *project*), and those from installed plugins (marked with the plugin's name, run as `plugin:agent`). Your most-used agents come first, then the rest alphabetically. **Claude** starts a plain session with no agent. Type in the search field to filter by name, role or description; a ✓ marks agents whose run options are ready, and a spinner shows one still being read. |
 | **Run options** | After you choose an agent, Agent CLI offers the ways that agent can start, such as *One issue*, *All*, *Loop* or *Demo*. They're read from the agent's own definition, so new agents need no app changes. **Custom instructions…** and **Just open** are always available. |
+| **Notifications** | When Claude asks for permission or input, rings the bell, or a session ends in a tab you aren't looking at, macOS shows a notification. Click it to open that tab. The tab gets a ● and the menu bar icon shows how many sessions need you. |
+| **Tabs come back** | Quit with sessions running, and they reopen next time with the same agents and folders, each resuming its conversation (`claude --resume`). |
+| **Recent folders** | The arrow on **Choose Folder…** lists the last three folders you started sessions in. |
 | **Drag and drop** | Drop files, folders or images onto a session to paste their paths, as Terminal.app does. Claude Code attaches dropped images to your message. Images with no file behind them, such as one dragged from a browser, are saved as PNG files first. |
 | **Native tabs and windows** | Standard macOS window tabs. ⌘T opens a new tab and ⌘N a new window; both ask for an agent. |
 | **Background sessions** | The close button hides the window and the Dock icon, and every `claude` process keeps running. |
-| **Menu bar access** | **Open Current Session**, **New Agent Session**, **About**, **Check for Updates…** and **Exit Agent CLI**, plus how many sessions are running. |
+| **Menu bar access** | **Open Current Session**, **New Agent Session** and **Exit Agent CLI**, plus how many sessions are running and how many need you. About and Check for Updates… are in the Agent CLI menu. |
 | **Configurable terminal** | Fonts, themes, colors, opacity, cursor and terminal behavior, applied live to open tabs. |
 | **Account at a glance** | The About panel shows the Claude account you're signed in with. |
 | **Automatic updates** | Agent CLI checks for new versions with [Sparkle](https://sparkle-project.org) and asks before installing one. Updates are signed, and installing one asks first if Claude sessions are running. Use **Agent CLI › Check for Updates…** to check now. |
@@ -51,7 +58,7 @@ Claude then lists the distinct ways that agent can start. The lookup is read-onl
 - It uses the Haiku model with **no tools and no MCP servers**.
 - Each lookup takes a few seconds and costs a fraction of a cent.
 - Results are cached until the definition files change.
-- Agents with no cached result are read in the background while the picker is open.
+- Agents with no cached result are read in the background, three at a time, as soon as the app opens and again whenever it comes forward. A new tab usually finds its options ready.
 - To read an agent again, click ↻ on the options screen.
 
 Agents whose description has the form `Alias for the qa agent (display name moriarty)` are shown by display name, for example *Moriarty (qa)*. Their base agent is hidden, so each agent appears once.
@@ -73,6 +80,14 @@ Agents whose description has the form `Alias for the qa agent (display name mori
 3. Open it. The app is signed with Developer ID and notarized by Apple, so it opens without a security warning.
 
 You also need the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI, installed and signed in.
+
+### Homebrew
+
+```bash
+brew install --cask orangemacdotcom/tap/agent-cli
+```
+
+Agent CLI updates itself, so `brew upgrade` leaves it alone unless you add `--greedy`.
 
 ### Build from source
 
@@ -109,7 +124,7 @@ This builds `build/Agent CLI.app` and copies it to `~/Applications`. Leave out `
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>⌘</kbd> <kbd>Q</kbd> | Quit (asks first if sessions are running) |
 
-In the agent picker, use the arrow keys and <kbd>Return</kbd>, or double-click an agent.
+In the agent picker, type to search, use the arrow keys and <kbd>Return</kbd>, or double-click an agent. <kbd>Esc</kbd> clears the search, then cancels.
 
 ## Settings
 
@@ -141,6 +156,8 @@ In the agent picker, use the arrow keys and <kbd>Return</kbd>, or double-click a
 - Extra arguments for every `claude` command, for example `--model opus`. Quotes group words and `~` means your home folder. Shell operators such as `;` or `|` are passed as plain text and never run.
 - Ask before closing a tab while Claude is running
 - Close the tab when Claude exits normally (on by default). If Claude stops with an error, the tab stays open and shows the exit code.
+- Notify me when a session needs me (on by default). Unless you've picked a notification channel in Claude Code yourself, each session is started with `--settings '{"preferredNotifChannel":"iterm2"}'` so Claude's alerts reach Agent CLI.
+- Reopen tabs after quitting (on by default). Each session is started with `--session-id`, so it can be resumed later. If your extra arguments already choose a session (`--resume`, `--continue`, `--session-id`), Agent CLI leaves that alone.
 - Use Claude to find each agent's run options (on by default), and re-read every agent's options
 - Reset all settings
 
@@ -148,9 +165,11 @@ In the agent picker, use the arrow keys and <kbd>Return</kbd>, or double-click a
 
 ## Permissions and privacy
 
-Agent CLI asks for nothing when it launches. macOS asks only when a session actually uses a protected location. Examples are Desktop, Documents, Downloads, cloud storage, external drives, Photos or Music. The prompt explains that a Claude session you started wants the access.
+Agent CLI asks for nothing when it launches. macOS asks for permission to show notifications the first time a session needs you, and asks for folders only when a session actually uses a protected location. Examples are Desktop, Documents, Downloads, cloud storage, external drives, Photos or Music. The prompt explains that a Claude session you started wants the access.
 
 macOS shows these prompts for Agent CLI itself, because the Claude CLI, and everything it runs, counts as part of the app. To review what you've allowed, open **System Settings › Privacy & Security › Files & Folders**.
+
+**What's sent to Anthropic.** Your sessions talk to Anthropic exactly as `claude` does in Terminal. Agent CLI adds one thing: to work out run options, it sends each agent's definition file (and `~/.claude/agents/README.txt`, if you have one) to Claude. This happens in the background when the app opens, for every agent without a saved result, and again only when an agent's files change. Turn off **Settings › Agent run options** to send nothing extra.
 
 Files you drag onto a session stay where they are; Agent CLI pastes only their paths. Images dropped without a file, and files promised by another app such as Mail or Photos, are saved to a temporary `AgentCLI-Drops` folder that macOS clears over time. Nothing is uploaded until you send the message to Claude.
 
@@ -242,7 +261,7 @@ Then, for each release:
    ./release.sh
    ```
 
-After publishing the GitHub release, the script signs the zip for Sparkle, adds it to `appcast.xml` and pushes that file. Installed copies read the feed from `https://raw.githubusercontent.com/orangemacdotcom/AgentCLI/main/appcast.xml`.
+After publishing the GitHub release, the script signs the zip for Sparkle, adds it to `appcast.xml`, signs the feed itself and pushes it. Installed copies only accept a signed feed (`SURequireSignedFeed`), so edit `appcast.xml` only through the script. Installed copies read the feed from `https://raw.githubusercontent.com/orangemacdotcom/AgentCLI/main/appcast.xml`.
 
 To notarize without publishing, use `./release.sh --no-publish`.
 
@@ -254,6 +273,8 @@ Package.swift                  Swift package manifest (SwiftTerm and Sparkle)
 build.sh                       Builds, signs and optionally installs the app
 release.sh                     Notarizes a universal build and publishes a GitHub release
 appcast.xml                    Update feed read by Sparkle (written by release.sh)
+LICENSE                        MIT License
+.github/workflows/build.yml    Builds the app on every push and pull request
 scripts/update_appcast.py      Adds a release to appcast.xml
 Config/
   Base.xcconfig                Shared Xcode build settings
@@ -268,9 +289,9 @@ Sources/AgentCLI/
   main.swift                   Entry point
   AppDelegate.swift            Menus, menu bar item, tabs, Dock visibility, quit
   TabWindowController.swift    One tab: agent picker, then a terminal session
-  AgentPickerView.swift        Agent and run-option picker (SwiftUI)
-  AgentCatalog.swift           Reads ~/.claude/agents; usage-based ordering
-  AgentOptions.swift           Finds and caches each agent's run options
+  AgentPickerView.swift        Agent picker with search, and run-option picker (SwiftUI)
+  AgentCatalog.swift           Finds your, project and plugin agents; usage ordering; recent folders
+  AgentOptions.swift           Finds, prefetches and caches each agent's run options
   Settings.swift               Settings model, stored in UserDefaults
   SettingsView.swift           Settings window (SwiftUI)
   About.swift                  About panel with the signed-in Claude account
@@ -279,6 +300,7 @@ Sources/AgentCLI/
   ProcessSupport.swift         Safe argument splitting; helper processes with timeouts
   DroppableTerminalView.swift  Drag-and-drop of files and images into a session
   FolderChooser.swift          Folder picker shown as a sheet
+  SessionNotifier.swift        Notifications when a session needs you
   Updater.swift                Automatic updates (Sparkle)
 docs/images/                   Images used in this README
 ```
@@ -296,28 +318,25 @@ docs/images/                   Images used in this README
 
 ## Release notes
 
-### 1.0.3
-
-- **Automatic updates.** Agent CLI checks for new versions and asks before installing them. Choose **Check for Updates…** in the Agent CLI menu or the menu bar icon to check now.
-- From this version on, updates install from inside the app; there's no need to download them again.
-
-### 1.0.2
-
-- **New window (⌘N).** File › New Window opens the agent picker in a separate window. ⌘T still opens a tab.
-- **Choose Folder fixed.** The folder dialog in the agent picker and in Settings now opens reliably, as a sheet on the window, instead of sometimes leaving the app spinning.
-- **New folders.** You can create a folder from the folder dialog.
-
-### 1.0.1
-
-- **Drag and drop.** Drop files, folders or images onto a session to paste their paths, escaped the way Terminal.app does. Claude Code attaches dropped images to your message.
-- **Images without a file.** Images dragged from a browser or a screenshot thumbnail are saved as PNG files first. Files promised by other apps, such as Mail attachments or Photos, are saved the same way.
-- **Stable signing for local builds.** `build.sh` now signs with your Developer ID certificate when you have one, so local builds and published releases share an identity and keep the permissions you've granted.
-
 ### 1.0
 
-- First public release: agent picker with run options, native tabs, background sessions, menu bar access, configurable terminal and the account panel. Universal, signed with Developer ID and notarized by Apple.
+- **Agent picker.** Lists your agents from `~/.claude/agents`, the project folder's `.claude/agents` and installed plugins, each shown once. Type to search by name, role or description; the arrow keys and Return work while you type.
+- **Run options.** Claude reads each agent's definition and offers the ways it can start, such as one issue, all, a loop or a demo. Options are worked out in the background when the app opens, so they're usually ready before you pick. A ✓ marks agents whose options are ready.
+- **Native tabs and windows.** ⌘T opens a tab and ⌘N a new window. Closing the window keeps sessions running in the background.
+- **Notifications.** When Claude needs you in a tab you aren't looking at, macOS tells you. Click the notification to go straight to that tab. The menu bar icon shows how many sessions are waiting.
+- **Tabs come back.** Quit with sessions running and they reopen next time, each picking up its conversation where it left off.
+- **Recent folders.** The arrow on **Choose Folder…** lists the last three folders you started sessions in.
+- **Drag and drop.** Drop files, folders or images onto a session to paste their paths. Images from a browser, screenshots, Mail attachments and Photos are saved as files first.
+- **Configurable terminal.** Fonts, colors and theme presets (Midnight by default), cursor, scrollback and more, applied to open tabs as you change them.
+- **Automatic updates.** Agent CLI checks for new versions and asks before installing them. Choose **Check for Updates…** in the Agent CLI menu to check now.
+- **Homebrew.** Install with `brew install --cask orangemacdotcom/tap/agent-cli`.
+- **Open source.** Available under the MIT License. Universal, signed with Developer ID and notarized by Apple.
 
 All releases are on the [Releases page](https://github.com/orangemacdotcom/AgentCLI/releases).
+
+## License
+
+Agent CLI is released under the [MIT License](LICENSE). © 2026 OrangeMac LLC.
 
 ## Acknowledgements and licenses
 

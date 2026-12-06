@@ -115,9 +115,6 @@ private struct AboutView: View {
                     Text("Not signed in to Claude").font(.body.weight(.semibold))
                     Text("Run claude auth login in a tab to sign in.").font(.callout)
                 }
-                Text("Mac user: \(NSFullUserName()) (\(NSUserName()))")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .padding(.top, 6)
             }
             .textSelection(.enabled)
 

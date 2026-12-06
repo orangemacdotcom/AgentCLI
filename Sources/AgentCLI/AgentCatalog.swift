@@ -14,6 +14,8 @@ struct Agent: Identifiable, Hashable {
     /// The agent's definition file, and for an alias the base agent's file it points to.
     var fileURL: URL? = nil
     var baseFileURL: URL? = nil
+    /// Where the agent comes from when it isn't one of your own: "project" or a plugin's name.
+    var source: String? = nil
 
     var label: String {
         if let role { return "\(displayName) (\(role))" }
@@ -29,32 +31,76 @@ struct Agent: Identifiable, Hashable {
     )
 }
 
-/// Reads agents from ~/.claude/agents/*.md (the same files `claude --agent` uses).
+/// Reads the agents `claude --agent` can run: your own in ~/.claude/agents, the project's in
+/// <folder>/.claude/agents, and those that installed plugins provide (named "plugin:agent").
 enum AgentCatalog {
     static var agentsDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".claude/agents", isDirectory: true)
     }
 
-    static func load() -> [Agent] {
-        struct Entry { let name: String; let description: String; let fileBase: String; let url: URL }
+    /// One folder or list of agent files, and how its agents are named and labelled.
+    private struct AgentSource {
+        var files: [URL]
+        /// Plugin name, used as the "plugin:" prefix; nil for your own and project agents.
+        var namespace: String?
+        /// Badge shown in the picker; nil for your own agents.
+        var label: String?
+    }
 
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: agentsDirectory, includingPropertiesForKeys: nil)) ?? []
+    private static let recentLock = NSLock()
+    private static var recent: (directory: String?, date: Date, agents: [Agent])?
 
-        // Dedupe by agent name; prefer the file whose name matches the agent name.
+    /// Reads the agents for a folder. Calls a moment apart (for example one per tab being
+    /// reopened at launch) share one read of the disk.
+    static func load(projectDirectory: String? = nil) -> [Agent] {
+        recentLock.lock()
+        if let r = recent, r.directory == projectDirectory, Date().timeIntervalSince(r.date) < 2 {
+            recentLock.unlock()
+            return r.agents
+        }
+        recentLock.unlock()
+        let agents = readAgents(projectDirectory: projectDirectory)
+        recentLock.lock()
+        recent = (projectDirectory, Date(), agents)
+        recentLock.unlock()
+        return agents
+    }
+
+    private static func readAgents(projectDirectory: String?) -> [Agent] {
+        struct Entry {
+            let name: String; let description: String; let fileBase: String; let url: URL
+            let source: String?; let namespace: String?
+        }
+
+        // Later sources win a name clash, matching Claude Code: plugins, then yours, then the project's.
+        var sources = pluginSources()
+        sources.append(AgentSource(files: markdownFiles(in: agentsDirectory), namespace: nil, label: nil))
+        if let projectDirectory {
+            let dir = URL(fileURLWithPath: projectDirectory).appendingPathComponent(".claude/agents")
+            if dir.standardizedFileURL != agentsDirectory.standardizedFileURL {
+                sources.append(AgentSource(files: markdownFiles(in: dir), namespace: nil, label: "project"))
+            }
+        }
+
+        // Dedupe by agent name; within a folder prefer the file whose name matches the agent name.
         var byName: [String: Entry] = [:]
-        for url in files where url.pathExtension.lowercased() == "md" {
-            guard let text = try? String(contentsOf: url, encoding: .utf8),
-                  let fm = frontMatter(text),
-                  let name = fm["name"], !name.isEmpty else { continue }
-            let entry = Entry(name: name,
-                              description: fm["description"] ?? "",
-                              fileBase: url.deletingPathExtension().lastPathComponent,
-                              url: url)
-            if let existing = byName[name],
-               existing.fileBase.lowercased() == name.lowercased() { continue }
-            byName[name] = entry
+        for source in sources {
+            var seenHere = Set<String>()
+            for url in source.files {
+                guard let text = try? String(contentsOf: url, encoding: .utf8),
+                      let fm = frontMatter(text),
+                      let short = fm["name"], !short.isEmpty else { continue }
+                let name = source.namespace.map { "\($0):\(short)" } ?? short
+                let entry = Entry(name: name,
+                                  description: fm["description"] ?? "",
+                                  fileBase: url.deletingPathExtension().lastPathComponent,
+                                  url: url, source: source.label, namespace: source.namespace)
+                if seenHere.contains(name), let existing = byName[name],
+                   existing.fileBase.lowercased() == short.lowercased() { continue }
+                seenHere.insert(name)
+                byName[name] = entry
+            }
         }
 
         // "Alias for the qa agent (display name moriarty). <rest>"
@@ -64,7 +110,8 @@ enum AgentCatalog {
 
         var aliasTargets = Set<String>()
         var agents: [Agent] = []
-        for entry in byName.values {
+        // A fixed order, so the same agent wins a tie every time.
+        for entry in byName.keys.sorted().compactMap({ byName[$0] }) {
             let d = entry.description
             let range = NSRange(d.startIndex..., in: d)
             if let m = aliasPattern.firstMatch(in: d, range: range),
@@ -75,22 +122,39 @@ enum AgentCatalog {
                 agents.append(Agent(id: entry.name,
                                     cliName: entry.name,
                                     displayName: capitalized(String(d[display])),
-                                    role: String(d[target]),
+                                    // "team-skills:qa" shows as "qa"; the plugin has its own badge.
+                                    role: String(d[target].split(separator: ":").last ?? d[target]),
                                     summary: String(d[rest]),
                                     fileURL: entry.url,
-                                    baseFileURL: byName[String(d[target])]?.url))
+                                    baseFileURL: byName[String(d[target])]?.url,
+                                    source: entry.source))
             } else {
                 agents.append(Agent(id: entry.name,
                                     cliName: entry.name,
-                                    displayName: capitalized(entry.name),
+                                    displayName: capitalized(String(entry.name.split(separator: ":").last ?? Substring(entry.name))),
                                     role: nil,
                                     summary: d,
-                                    fileURL: entry.url))
+                                    fileURL: entry.url,
+                                    source: entry.source))
             }
         }
 
         // Base agents that have a named alias (qa -> Moriarty) are shown once, by name.
         agents.removeAll { $0.role == nil && aliasTargets.contains($0.id) }
+        // The same agent often comes from more than one place, for example Moriarty in
+        // ~/.claude/agents and team-skills:moriarty in a plugin. Show it once, preferring the
+        // copy, then a plugin's (the order Claude Code itself prefers). Project agents never
+        // hide another agent this way: a folder you open (maybe a repo you just cloned) could
+        // otherwise slip its own agent in under a familiar name. A project agent with the very
+        // same name already replaced yours above, as Claude Code does.
+        let rank: (Agent) -> Int = { $0.source == nil ? 1 : 0 }
+        var best: [String: Agent] = [:]
+        for agent in agents where agent.source != "project" {
+            let key = agent.displayName.lowercased()
+            if let kept = best[key], rank(kept) > rank(agent) || (rank(kept) == rank(agent) && kept.id < agent.id) { continue }
+            best[key] = agent
+        }
+        agents = agents.filter { $0.source == "project" || best[$0.displayName.lowercased()]?.id == $0.id }
         // Most-used agents first (by sessions started from the picker), then the rest A–Z.
         let uses = Prefs.agentUseCounts
         agents.sort { a, b in
@@ -99,6 +163,104 @@ enum AgentCatalog {
             return a.displayName.localizedCaseInsensitiveCompare(b.displayName) == .orderedAscending
         }
         return [Agent.plainClaude] + agents
+    }
+
+    private static func markdownFiles(in dir: URL) -> [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension.lowercased() == "md" && $0.lastPathComponent != "README.md" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    // MARK: Plugins
+
+    private static var pluginsDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/plugins", isDirectory: true)
+    }
+
+    /// Agents from installed plugins: those your organization syncs to you, and those you
+    /// turned on in ~/.claude/settings.json ("enabledPlugins").
+    private static func pluginSources() -> [AgentSource] {
+        var roots: [(name: String, dir: URL)] = []
+        let fm = FileManager.default
+
+        // Organization plugins: plugins/synced/<org>/manifest.json names each plugin and the
+        // folder generation in use ("team-skills~g2"); older generations are left behind.
+        let synced = pluginsDirectory.appendingPathComponent("synced")
+        for org in (try? fm.contentsOfDirectory(at: synced, includingPropertiesForKeys: nil)) ?? [] {
+            guard let data = try? Data(contentsOf: org.appendingPathComponent("manifest.json")),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let plugins = json["plugins"] as? [[String: Any]] else { continue }
+            for plugin in plugins {
+                guard let name = plugin["name"] as? String else { continue }
+                let generation = plugin["generation"] as? Int ?? 0
+                let folder = generation > 0 ? "\(name)~g\(generation)" : name
+                roots.append((name, org.appendingPathComponent(folder)))
+            }
+        }
+
+        // Marketplace plugins turned on in settings: "name@marketplace": true.
+        let settingsURL = fm.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+        if let data = try? Data(contentsOf: settingsURL),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let enabled = json["enabledPlugins"] as? [String: Any] {
+            for (key, value) in enabled where (value as? Bool) == true {
+                let parts = key.split(separator: "@", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let dir = marketplacePluginDirectory(name: parts[0], marketplace: parts[1])
+                else { continue }
+                roots.append((parts[0], dir))
+            }
+        }
+
+        var seen = Set<String>()
+        return roots.compactMap { root in
+            guard !seen.contains(root.name) else { return nil }
+            let files = pluginAgentFiles(in: root.dir)
+            guard !files.isEmpty else { return nil }
+            seen.insert(root.name)
+            return AgentSource(files: files, namespace: root.name, label: root.name)
+        }
+    }
+
+    /// A marketplace plugin's installed copy (plugins/cache/<marketplace>/<name>/<version>,
+    /// newest first), or failing that its folder inside the marketplace checkout.
+    private static func marketplacePluginDirectory(name: String, marketplace: String) -> URL? {
+        let fm = FileManager.default
+        let cache = pluginsDirectory.appendingPathComponent("cache/\(marketplace)/\(name)")
+        let versions = ((try? fm.contentsOfDirectory(at: cache, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .sorted {
+                let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return a > b
+            }
+        if let newest = versions.first { return newest }
+        let market = pluginsDirectory.appendingPathComponent("marketplaces/\(marketplace)")
+        for sub in ["plugins", "external_plugins", ""] {
+            let dir = sub.isEmpty ? market.appendingPathComponent(name) : market.appendingPathComponent("\(sub)/\(name)")
+            if fm.fileExists(atPath: dir.path) { return dir }
+        }
+        return nil
+    }
+
+    /// The agent files a plugin lists in .claude-plugin/plugin.json ("agents"), or its agents/ folder.
+    private static func pluginAgentFiles(in dir: URL) -> [URL] {
+        let manifest = dir.appendingPathComponent(".claude-plugin/plugin.json")
+        var listed: [String] = []
+        if let data = try? Data(contentsOf: manifest),
+           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            if let one = json["agents"] as? String { listed = [one] }
+            if let many = json["agents"] as? [String] { listed = many }
+        }
+        var files: [URL] = []
+        for path in listed {
+            let url = dir.appendingPathComponent(path).standardizedFileURL
+            // Stay inside the plugin's folder.
+            guard url.path.hasPrefix(dir.standardizedFileURL.path + "/") else { continue }
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) {
+                files += isDir.boolValue ? markdownFiles(in: url) : [url]
+            }
+        }
+        return files.isEmpty ? markdownFiles(in: dir.appendingPathComponent("agents")) : files
     }
 
     private static func capitalized(_ s: String) -> String {
@@ -183,6 +345,19 @@ enum Prefs {
             UserDefaults.standard.string(forKey: dirKey)
                 ?? FileManager.default.homeDirectoryForCurrentUser.path
         }
-        set { UserDefaults.standard.set(newValue, forKey: dirKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: dirKey)
+            var recent = recentDirectories.filter { $0 != newValue }
+            recent.insert(newValue, at: 0)
+            UserDefaults.standard.set(Array(recent.prefix(3)), forKey: recentKey)
+        }
+    }
+
+    private static let recentKey = "recentDirectories"
+
+    /// The last three folders sessions started in, newest first. Like `lastDirectory`,
+    /// these aren't checked here; a folder that's gone is caught when the session starts.
+    static var recentDirectories: [String] {
+        UserDefaults.standard.stringArray(forKey: recentKey) ?? []
     }
 }

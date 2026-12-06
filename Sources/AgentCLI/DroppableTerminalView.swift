@@ -109,7 +109,12 @@ final class DroppableTerminalView: LocalProcessTerminalView {
     static func shellEscaped(_ path: String) -> String {
         let special = Set(" \t\n!\"#$&'()*,;<=>?[\\]^`{|}~")
         var out = ""
-        for ch in path {
+        // Control characters (a newline or tab in a file name, for example) are dropped: pasted
+        // into the terminal, a newline would act like pressing Return.
+        let printable = String(String.UnicodeScalarView(path.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0)
+        }))
+        for ch in printable {
             if special.contains(ch) { out.append("\\") }
             out.append(ch)
         }

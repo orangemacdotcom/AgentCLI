@@ -5,14 +5,86 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private var sessionsItem: NSMenuItem?
 
+    /// Agent files may have changed while the app was in the background; changed or new
+    /// agents are read again (unchanged ones are already cached, so this is cheap).
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AgentOptionsStore.shared.prefetchAll()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         BundledFonts.register()
         NSWindow.allowsAutomaticWindowTabbing = true
         NSApp.mainMenu = buildMenu()
         setUpStatusItem()
         Updater.shared.start()
-        openTab(attachedTo: nil)
+        SessionNotifier.shared.onOpenTab = { [weak self] id in self?.showTab(id) }
+        SessionNotifier.shared.start()
+        // Start reading agents' run options now, so the picker usually has them ready.
+        AgentOptionsStore.shared.prefetchAll()
+        if !reopenSavedTabs() { openTab(attachedTo: nil) }
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: Reopening tabs
+
+    private let savedTabsKey = "savedTabs"
+
+    /// Saves the running tabs, window by window in tab order, so the next launch can reopen them.
+    private func saveTabs() {
+        guard AppSettings.shared.reopenTabs else {
+            UserDefaults.standard.removeObject(forKey: savedTabsKey)
+            return
+        }
+        var saved: [SavedTab] = []
+        var groups: [ObjectIdentifier: Int] = [:]
+        // Window order (front first), then each window's tabs in the order they're shown.
+        let ordered = NSApp.orderedWindows.flatMap { $0.tabbedWindows ?? [$0] }
+        var seen = Set<ObjectIdentifier>()
+        let tabWindows = (ordered + tabs.compactMap(\.window)).filter { seen.insert(ObjectIdentifier($0)).inserted }
+        for window in tabWindows {
+            guard let tab = tabs.first(where: { $0.window === window }) else { continue }
+            let key = window.tabGroup.map(ObjectIdentifier.init) ?? ObjectIdentifier(window)
+            let group = groups[key] ?? groups.count
+            groups[key] = group
+            if let s = tab.saved(group: group) { saved.append(s) }
+        }
+        if let data = try? JSONEncoder().encode(saved) {
+            UserDefaults.standard.set(data, forKey: savedTabsKey)
+        }
+    }
+
+    /// Reopens the tabs saved when the app last quit. Returns false if there were none.
+    private func reopenSavedTabs() -> Bool {
+        defer { UserDefaults.standard.removeObject(forKey: savedTabsKey) }
+        guard AppSettings.shared.reopenTabs,
+              let data = UserDefaults.standard.data(forKey: savedTabsKey),
+              let saved = try? JSONDecoder().decode([SavedTab].self, from: data), !saved.isEmpty else { return false }
+        var hosts: [Int: NSWindow] = [:]
+        for item in saved {
+            let host = hosts[item.group]
+            let window = openTab(attachedTo: host, separateWindow: host == nil && !hosts.isEmpty, restoring: item)
+            // Each tab goes to the right of the one before it, so they come back in order.
+            if let window { hosts[item.group] = window }
+        }
+        return true
+    }
+
+    // MARK: Attention
+
+    /// Notification click: show the app and that tab.
+    private func showTab(_ id: UUID) {
+        openWindows(nil)
+        tabs.first(where: { $0.tabID == id })?.reveal()
+    }
+
+    /// Shows how many sessions need you next to the menu bar icon.
+    private func updateAttentionBadge() {
+        let waiting = tabs.filter(\.needsAttention).count
+        statusItem?.button?.title = waiting > 0 ? " \(waiting)" : ""
+        statusItem?.button?.imagePosition = .imageLeft
+        statusItem?.button?.toolTip = waiting > 0
+            ? "Agent CLI: \(waiting) session\(waiting == 1 ? "" : "s") need\(waiting == 1 ? "s" : "") you"
+            : "Agent CLI"
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -33,7 +105,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = running.map(\.sessionLabel).joined(separator: ", ")
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")
+        if AppSettings.shared.reopenTabs {
+            alert.informativeText += running.count == 1
+                ? "\n\nIt'll reopen and pick up where it left off next time Agent CLI opens."
+                : "\n\nThey'll reopen and pick up where they left off next time Agent CLI opens."
+        }
         guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
+        saveTabs()
         running.forEach { $0.terminateSession() }
         return .terminateNow
     }
@@ -64,8 +142,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if tabs.isEmpty {
             openTab(attachedTo: nil)
         } else {
-            tabs.forEach { $0.window?.orderFront(nil) }
-            (tabs.last(where: { $0.window?.isKeyWindow == true }) ?? tabs.last)?.window?.makeKeyAndOrderFront(nil)
+            // Bring each window forward showing the tab it already had selected.
+            var shown: [NSWindow] = []
+            for window in tabs.compactMap(\.window) {
+                let front = window.tabGroup?.selectedWindow ?? window
+                if !shown.contains(where: { $0 === front }) { shown.append(front); front.orderFront(nil) }
+            }
+            (shown.first(where: { $0.isKeyWindow }) ?? shown.last)?.makeKeyAndOrderFront(nil)
         }
     }
 
@@ -104,9 +187,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.delegate = self
         menu.addItem(withTitle: "Open Current Session", action: #selector(openWindows(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "New Agent Session", action: #selector(newAgentSession(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "About", action: #selector(showAbout(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "Check for Updates…", action: #selector(Updater.checkForUpdates(_:)), keyEquivalent: "")
-            .representedObject = Updater.shared
         menu.addItem(.separator())
         let sessions = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         sessions.isEnabled = false
@@ -115,8 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Exit Agent CLI", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         menu.items.forEach {
-            if $0.representedObject is Updater { $0.target = Updater.shared }
-            else if $0.action != #selector(NSApplication.terminate(_:)) { $0.target = self }
+            if $0.action != #selector(NSApplication.terminate(_:)) { $0.target = self }
         }
         item.menu = menu
         statusItem = item
@@ -135,14 +214,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openTab(attachedTo: nil, separateWindow: true)
     }
 
-    private func openTab(attachedTo host: NSWindow?, separateWindow: Bool = false) {
-        let tab = TabWindowController()
+    @discardableResult
+    private func openTab(attachedTo host: NSWindow?, separateWindow: Bool = false,
+                         restoring saved: SavedTab? = nil) -> NSWindow? {
+        let tab = TabWindowController(restoring: saved)
         tab.onClose = { [weak self] closed in
             guard let self else { return }
             self.tabs.removeAll { $0 === closed }
+            self.updateAttentionBadge()
             // No tabs left: nothing to show, so leave only the menu-bar icon.
             if self.tabs.isEmpty { self.hideFromDock() }
         }
+        tab.onAttentionChange = { [weak self] in self?.updateAttentionBadge() }
         tabs.append(tab)
         showInDock()
         if separateWindow, let window = tab.window {
@@ -159,6 +242,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         tab.window?.makeKeyAndOrderFront(nil)
         // Later ⌘T tabs can join this window again.
         if separateWindow { tab.window?.tabbingMode = .preferred }
+        return tab.window
     }
 
     // MARK: Menu
@@ -235,10 +319,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         let running = tabs.filter(\.isRunning).map(\.sessionLabel)
+        var title: String
         switch running.count {
-        case 0: sessionsItem?.title = "No sessions running"
-        case 1: sessionsItem?.title = "1 session running: \(running[0])"
-        default: sessionsItem?.title = "\(running.count) sessions running"
+        case 0: title = "No sessions running"
+        case 1: title = "1 session running: \(running[0])"
+        default: title = "\(running.count) sessions running"
         }
+        let waiting = tabs.filter(\.needsAttention).count
+        if waiting > 0 { title += " · \(waiting) need\(waiting == 1 ? "s" : "") you" }
+        sessionsItem?.title = title
     }
 }

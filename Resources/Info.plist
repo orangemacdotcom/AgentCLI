@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.3</string>
+	<string>1.0</string>
 	<key>CFBundleVersion</key>
-	<string>4</string>
+	<string>1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>
@@ -48,6 +48,10 @@
 	<string>A Claude session you started wants to use files on a removable drive.</string>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/orangemacdotcom/AgentCLI/main/appcast.xml</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 	<key>SUPublicEDKey</key>
 	<string>/Yv/tfym09g3qiilCKjWnjKQ4R4s28NQ7jLuYacXSDw=</string>
 </dict>

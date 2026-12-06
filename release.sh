@@ -6,7 +6,8 @@
 #
 # Publishing also adds the release to appcast.xml, the feed the app's automatic updates
 # (Sparkle) read, and pushes it. Write the version's "### x.y.z" notes in README.md first:
-# they're what the update window shows.
+# they're what the update window shows. Finally it points the Homebrew cask in
+# orangemacdotcom/homebrew-tap at the new zip.
 #
 # One-time setup (both are yours to do; this script never handles passwords):
 #   1. A "Developer ID Application" certificate:
@@ -87,8 +88,29 @@ EOF
   # Only now that the download exists, tell installed apps about it.
   python3 scripts/update_appcast.py appcast.xml "$VERSION" "$BUILD" \
     "https://github.com/orangemacdotcom/AgentCLI/releases/download/$TAG/Agent-CLI.zip" "$SIGNATURE" README.md
+  # The app only accepts a signed feed (SURequireSignedFeed), so sign it too. This embeds the
+  # signature in appcast.xml; update_appcast.py drops the old one when it rewrites the file.
+  "$SPARKLE_BIN/sign_update" appcast.xml
   git add appcast.xml
   git commit -q -m "Appcast: $VERSION" -- appcast.xml
   git push -q origin HEAD
   echo "Update feed: appcast.xml now offers $VERSION (build $BUILD)"
+
+  # Point the Homebrew cask (orangemacdotcom/homebrew-tap) at the new download.
+  SHA256="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
+  TAP_DIR="$(mktemp -d)"
+  if gh repo clone orangemacdotcom/homebrew-tap "$TAP_DIR" -- -q 2>/dev/null; then
+    CASK="$TAP_DIR/Casks/agent-cli.rb"
+    sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$SHA256\"/" "$CASK"
+    if git -C "$TAP_DIR" diff --quiet; then
+      echo "Homebrew: cask already at $VERSION"
+    else
+      git -C "$TAP_DIR" commit -q -am "agent-cli $VERSION"
+      git -C "$TAP_DIR" push -q
+      echo "Homebrew: cask updated to $VERSION"
+    fi
+  else
+    echo "warning: couldn't clone orangemacdotcom/homebrew-tap; update Casks/agent-cli.rb by hand (version $VERSION, sha256 $SHA256)" >&2
+  fi
+  rm -rf "$TAP_DIR"
 fi

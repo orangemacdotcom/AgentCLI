@@ -30,7 +30,14 @@ final class AppSettings: ObservableObject {
     @Published var extraArguments: String { didSet { d.set(extraArguments, forKey: "extraArguments") } }
     @Published var confirmClose: Bool { didSet { d.set(confirmClose, forKey: "confirmClose") } }
     @Published var closeTabOnExit: Bool { didSet { d.set(closeTabOnExit, forKey: "closeTabOnExit") } }
-    @Published var useClaudeForRunOptions: Bool { didSet { d.set(useClaudeForRunOptions, forKey: "useClaudeForRunOptions") } }
+    @Published var notifyWhenNeeded: Bool { didSet { d.set(notifyWhenNeeded, forKey: "notifyWhenNeeded") } }
+    @Published var reopenTabs: Bool { didSet { d.set(reopenTabs, forKey: "reopenTabs") } }
+    @Published var useClaudeForRunOptions: Bool {
+        didSet {
+            d.set(useClaudeForRunOptions, forKey: "useClaudeForRunOptions")
+            if useClaudeForRunOptions && !oldValue { DispatchQueue.main.async { AgentOptionsStore.shared.prefetchAll() } }
+        }
+    }
 
     enum CursorShape: String, CaseIterable, Identifiable {
         case block, underline, bar
@@ -49,7 +56,7 @@ final class AppSettings: ObservableObject {
         Theme(name: "Claude Light", foreground: "#1F1E1D", background: "#FAF9F5", cursor: "#C96442", selection: "#B4D5FE"),
         Theme(name: "Solarized Dark", foreground: "#839496", background: "#002B36", cursor: "#93A1A1", selection: "#073642"),
         Theme(name: "Solarized Light", foreground: "#657B83", background: "#FDF6E3", cursor: "#586E75", selection: "#EEE8D5"),
-        Theme(name: "Midnight", foreground: "#C8D3F5", background: "#0B0E1A", cursor: "#82AAFF", selection: "#2F334D"),
+        Theme(name: "Midnight", foreground: "#C8D3F5", background: "#13182E", cursor: "#82AAFF", selection: "#2F334D"),
         Theme(name: "Terminal Basic", foreground: "#000000", background: "#FFFFFF", cursor: "#7F7F7F", selection: "#A5CDFF"),
     ]
 
@@ -58,12 +65,13 @@ final class AppSettings: ObservableObject {
     /// Built-in defaults. Also the fallback when a stored value is missing or the wrong type.
     private static let defaultValues: [String: Any] = [
         "fontName": BundledFonts.defaultFontName, "fontSize": 13.0,
-        "foreground": "#E6E6E6", "background": "#1C1C1F", "backgroundOpacity": 1.0,
-        "cursorColor": "#D97857", "selectionColor": "#3A5A7A",
+        "foreground": "#C8D3F5", "background": "#13182E", "backgroundOpacity": 1.0,
+        "cursorColor": "#82AAFF", "selectionColor": "#2F334D",
         "cursorShape": CursorShape.block.rawValue, "cursorBlink": false, "showCLITitle": true,
         "optionAsMeta": true, "mouseReporting": true, "scrollback": 10_000,
         "useLastFolder": true, "defaultFolder": FileManager.default.homeDirectoryForCurrentUser.path,
         "extraArguments": "", "confirmClose": true, "closeTabOnExit": true, "useClaudeForRunOptions": true,
+        "notifyWhenNeeded": true, "reopenTabs": true,
     ]
 
     private init() {
@@ -106,6 +114,8 @@ final class AppSettings: ObservableObject {
         extraArguments = string("extraArguments")
         confirmClose = flag("confirmClose")
         closeTabOnExit = flag("closeTabOnExit")
+        notifyWhenNeeded = flag("notifyWhenNeeded")
+        reopenTabs = flag("reopenTabs")
         useClaudeForRunOptions = flag("useClaudeForRunOptions")
     }
 
@@ -131,6 +141,8 @@ final class AppSettings: ObservableObject {
         defaultFolder = fresh.defaultFolder; extraArguments = fresh.extraArguments
         confirmClose = fresh.confirmClose
         closeTabOnExit = fresh.closeTabOnExit
+        notifyWhenNeeded = fresh.notifyWhenNeeded
+        reopenTabs = fresh.reopenTabs
         useClaudeForRunOptions = fresh.useClaudeForRunOptions
     }
 
@@ -138,6 +150,7 @@ final class AppSettings: ObservableObject {
         "fontName", "fontSize", "foreground", "background", "backgroundOpacity", "cursorColor",
         "selectionColor", "cursorShape", "cursorBlink", "showCLITitle", "optionAsMeta",
         "mouseReporting", "scrollback", "useLastFolder", "defaultFolder", "extraArguments", "confirmClose", "closeTabOnExit", "useClaudeForRunOptions",
+        "notifyWhenNeeded", "reopenTabs",
     ]
     private static func makeFresh() -> AppSettings { AppSettings() }
 
@@ -196,20 +209,25 @@ final class AppSettings: ObservableObject {
     /// sent only when `sendCursorStyle` is true (when it changed), so other setting changes
     /// don't override a cursor style the CLI chose for itself.
     func apply(to tv: LocalProcessTerminalView, window: NSWindow?, sendCursorStyle: Bool) {
+        // Only what changed is set: each color change repaints the whole terminal, and a font
+        // change resizes it, which makes Claude redraw its screen.
+        let font = self.font
         if tv.font != font { tv.font = font }
-        tv.nativeForegroundColor = foreground.usingColorSpace(.sRGB) ?? foreground
-        tv.nativeBackgroundColor = (background.usingColorSpace(.sRGB) ?? background)
-            .withAlphaComponent(CGFloat(backgroundOpacity))
-        tv.caretColor = cursorColor
-        tv.selectedTextBackgroundColor = selectionColor
-        tv.optionAsMetaKey = optionAsMeta
-        tv.allowMouseReporting = mouseReporting
+        let fg = foreground.usingColorSpace(.sRGB) ?? foreground
+        if tv.nativeForegroundColor != fg { tv.nativeForegroundColor = fg }
+        let bg = (background.usingColorSpace(.sRGB) ?? background).withAlphaComponent(CGFloat(backgroundOpacity))
+        if tv.nativeBackgroundColor != bg { tv.nativeBackgroundColor = bg }
+        if tv.caretColor != cursorColor { tv.caretColor = cursorColor }
+        if tv.selectedTextBackgroundColor != selectionColor { tv.selectedTextBackgroundColor = selectionColor }
+        if tv.optionAsMetaKey != optionAsMeta { tv.optionAsMetaKey = optionAsMeta }
+        if tv.allowMouseReporting != mouseReporting { tv.allowMouseReporting = mouseReporting }
         // DECSCUSR: set the cursor style the same way a program would.
         if sendCursorStyle { tv.feed(text: "\u{1b}[\(decscusr) q") }
         if let window {
             let translucent = backgroundOpacity < 0.999
-            window.isOpaque = !translucent
-            window.backgroundColor = translucent ? .clear : (background.usingColorSpace(.sRGB) ?? background)
+            if window.isOpaque == translucent { window.isOpaque = !translucent }
+            let windowColor = translucent ? NSColor.clear : (background.usingColorSpace(.sRGB) ?? background)
+            if window.backgroundColor != windowColor { window.backgroundColor = windowColor }
         }
     }
 }
