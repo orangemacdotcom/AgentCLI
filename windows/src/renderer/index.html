@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Agent CLI</title>
+<link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <nav id="tabs" role="tablist" aria-label="Tabs"></nav>
+  <button id="add" class="icon" title="New tab" aria-label="New tab">+</button>
+  <span class="grow"></span>
+  <button id="settingsbtn" class="icon" title="Settings" aria-label="Settings">⚙</button>
+  <button id="helpbtn" class="icon" title="Help" aria-label="Help">?</button>
+</header>
+
+<main id="main">
+  <section id="picker" class="view" hidden>
+    <div class="wrap">
+      <div class="head">
+        <h1>New session</h1>
+        <p class="sub">Choose an agent and a folder. The session runs <code>claude</code> in this tab.</p>
+      </div>
+      <div class="col">
+        <h2><label for="q">Agent</label></h2>
+        <input type="search" id="q" placeholder="Search agents" autocomplete="off">
+        <div id="agents" role="listbox" aria-label="Agents"></div>
+      </div>
+      <div class="side">
+        <div>
+          <h2><label for="dir">Folder</label></h2>
+          <div class="row"><input type="text" id="dir" spellcheck="false"><button class="ghost" id="browse">Browse…</button></div>
+          <div class="chips" id="recent"></div>
+        </div>
+        <div>
+          <h2><label for="prompt">First message (optional)</label></h2>
+          <textarea id="prompt" placeholder="Sent as soon as the agent starts, for example: all"></textarea>
+        </div>
+        <div class="row"><button class="primary" id="start">Start</button><span class="note" id="starthint"></span></div>
+        <p class="err" id="perr" role="alert"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="settings" class="view panel" hidden aria-label="Settings">
+    <div class="doc">
+      <div class="row between"><h1>Settings</h1><button class="ghost" data-close>Done</button></div>
+      <form id="sform" class="form">
+        <h2>Appearance</h2>
+        <label>Theme <select name="theme"></select></label>
+        <label>Font <input name="fontFamily" list="fonts" spellcheck="false"></label>
+        <datalist id="fonts"><option value="Courier Prime Code"><option value="Cascadia Mono"><option value="Cascadia Code"><option value="Consolas"><option value="Menlo"><option value="SF Mono"></datalist>
+        <label>Font size <input name="fontSize" type="number" min="8" max="36" step="1"></label>
+        <label>Cursor <select name="cursorStyle"><option value="block">Block</option><option value="underline">Underline</option><option value="bar">Bar</option></select></label>
+        <label class="check"><input type="checkbox" name="cursorBlink"> Blinking cursor</label>
+        <label class="check"><input type="checkbox" name="showCLITitle"> Show the session's own title in its tab</label>
+        <h2>Terminal</h2>
+        <label>Scrollback lines <input name="scrollback" type="number" min="1000" max="100000" step="1000"></label>
+        <label class="check"><input type="checkbox" name="copyOnSelect"> Copy text as soon as you select it</label>
+        <h2>Sessions</h2>
+        <label>Extra arguments for claude <input name="extraArguments" spellcheck="false" placeholder="for example: --model opus"></label>
+        <p class="note">Added to every new session. Each word is passed to claude as is; nothing runs in a shell.</p>
+        <label class="check"><input type="checkbox" name="notifyWhenNeeded"> Notify me when a session needs my input</label>
+        <label class="check"><input type="checkbox" name="confirmQuit"> Ask before quitting while sessions are running</label>
+      </form>
+    </div>
+  </section>
+
+  <section id="help" class="view panel" hidden aria-label="Help">
+    <div class="doc">
+      <div class="row between"><h1>Using Agent CLI</h1><button class="ghost" data-close>Done</button></div>
+      <p class="sub">Agent CLI opens Claude Code sessions in tabs. Each tab runs the <code>claude</code> command with the agent and folder you pick.</p>
+      <nav class="chips"><a class="chip" href="#h-setup">Set up</a><a class="chip" href="#h-use">Start a session</a><a class="chip" href="#h-agents">Agents</a><a class="chip" href="#h-keys">Shortcuts</a><a class="chip" href="#h-know">Good to know</a><a class="chip" href="#h-fix">Troubleshooting</a></nav>
+
+      <h2 id="h-setup">Set up</h2>
+      <ol>
+        <li><b>Install Claude Code</b> and sign in. Agent CLI runs the <code>claude</code> command, so check that typing <code>claude</code> in <span data-os="win">PowerShell</span><span data-os="other">Terminal</span> starts it.</li>
+        <li><b>Open Agent CLI.</b> It finds <code>claude</code> on its own<span data-os="win">, whether you installed it with Claude Code's installer or with npm</span>.</li>
+        <li><b>Optional:</b> add your own agents to <code data-home>~/.claude/agents</code>. Agents from your organization's plugins show up on their own.</li>
+      </ol>
+
+      <h2 id="h-use">Start a session</h2>
+      <ol>
+        <li>Pick an <b>agent</b>, or <b>Claude</b> for a plain session. Type to search; use <kbd>↑</kbd> <kbd>↓</kbd> to move.</li>
+        <li>Pick a <b>folder</b>: type a path, click a recent folder, or click <b>Browse…</b> to choose one.</li>
+        <li>Optionally type a <b>first message</b>. It's sent as soon as the agent starts, so the agent gets straight to work.</li>
+        <li>Click <b>Start</b>, press <kbd data-key="mod">Ctrl</kbd>+<kbd>Enter</kbd>, or double-click the agent.</li>
+      </ol>
+      <p>Open more sessions with <b>+</b>. A dot on a tab means that session is waiting for you. When a session ends, press <kbd>Enter</kbd> in its tab to pick up the same conversation again. You can drop files onto a session to type their paths.</p>
+
+      <h2 id="h-agents">Where agents come from</h2>
+      <dl>
+        <dt>Your agents</dt><dd>Files in <code data-home>~/.claude/agents</code>.</dd>
+        <dt>Plugin agents</dt><dd>Agents from plugins your organization syncs to you, and plugins you turned on in <code data-home>~/.claude/settings.json</code>. They show the plugin's name as a badge.</dd>
+        <dt>Project agents</dt><dd>Files in the chosen folder's <code>.claude/agents</code>, marked <b>project</b>. The list updates when you change folders.</dd>
+      </dl>
+      <p>An agent whose description starts with <code>Alias for the qa agent (display name moriarty).</code> is listed as <b>Moriarty (qa)</b>. The agents you start most often move to the top.</p>
+
+      <h2 id="h-keys">Shortcuts</h2>
+      <dl id="keys"></dl>
+
+      <h2 id="h-know">Good to know</h2>
+      <ul>
+        <li>When you quit, Agent CLI remembers the open sessions and reopens them next time, picking up each conversation where it left off.</li>
+        <li>Each session uses your own Claude Code setup: your login, settings, permissions and plugins. Agent CLI doesn't change any of them.</li>
+        <li>Settings and your recent folders are kept on this computer only.</li>
+      </ul>
+
+      <h2 id="h-fix">Troubleshooting</h2>
+      <dl>
+        <dt>"Agent CLI couldn't find claude"</dt><dd>Claude Code isn't installed, or isn't where Agent CLI looks (your PATH<span data-os="win">, <code>%USERPROFILE%\.local\bin</code> and <code>%APPDATA%\npm</code></span>). Check that <code>claude</code> runs in <span data-os="win">PowerShell</span><span data-os="other">Terminal</span>, then press <kbd>Enter</kbd> in the tab to try again.</dd>
+        <dt>Claude asks whether you trust the folder</dt><dd>Claude Code asks once per folder. Trusting a folder also trusts the folders inside it.</dd>
+        <dt>An agent is missing</dt><dd>Check that its file is in one of the places above and starts with front matter that has a <code>name:</code> line. Pick the folder again to reload the list.</dd>
+        <dt>No notifications</dt><dd>Turn on <b>Notify me when a session needs my input</b> in Settings and allow notifications for Agent CLI in <span data-os="win">Windows Settings › System › Notifications</span><span data-os="other">your system settings</span>. They only appear when the window or that tab isn't in front.</dd>
+        <dt>Still stuck?</dt><dd>Visit <a href="https://orangemac.com/AgentCLI-Support.html">orangemac.com/AgentCLI-Support.html</a>.</dd>
+      </dl>
+    </div>
+  </section>
+</main>
+<script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
