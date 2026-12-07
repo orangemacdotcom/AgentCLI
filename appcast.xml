@@ -1,9 +1,23 @@
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
   <channel>
     <title>Agent CLI</title>
     <link>https://github.com/orangemacdotcom/AgentCLI</link>
     <description>Updates for Agent CLI</description>
     <language>en</language>
+    <item>
+      <title>Version 1.0</title>
+      <pubDate>Mon, 07 Dec 2026 00:00:03 GMT</pubDate>
+      <sparkle:version>1</sparkle:version>
+      <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/orangemacdotcom/AgentCLI/releases/tag/v1.0</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Agent picker.</b> Lists your agents from <code>~/.claude/agents</code>, the project folder's <code>.claude/agents</code> and installed plugins, each shown once. Type to search by name, role or description; the arrow keys and Return work while you type.</li><li><b>Run options.</b> Claude reads each agent's definition and offers the ways it can start, such as one issue, all, a loop or a demo. Options are worked out in the background when the app opens, so they're usually ready before you pick. A ✓ marks agents whose options are ready.</li><li><b>Native tabs and windows.</b> ⌘T opens a tab and ⌘N a new window. Closing the window keeps sessions running in the background.</li><li><b>Notifications.</b> When Claude needs you in a tab you aren't looking at, macOS tells you. Click the notification to go straight to that tab. The menu bar icon shows how many sessions are waiting.</li><li><b>Tabs come back.</b> Quit with sessions running and they reopen next time, each picking up its conversation where it left off.</li><li><b>Recent folders.</b> The arrow on <b>Choose Folder…</b> lists the last three folders you started sessions in.</li><li><b>Drag and drop.</b> Drop files, folders or images onto a session to paste their paths. Images from a browser, screenshots, Mail attachments and Photos are saved as files first.</li><li><b>Configurable terminal.</b> Fonts, colors and theme presets (Midnight by default), cursor, scrollback and more, applied to open tabs as you change them.</li><li><b>Automatic updates.</b> Agent CLI checks for new versions and asks before installing them. Choose <b>Check for Updates…</b> in the Agent CLI menu to check now.</li><li><b>Homebrew.</b> Install with <code>brew install --cask orangemacdotcom/tap/agent-cli</code>.</li><li><b>Open source.</b> Available under the MIT License. Universal, signed with Developer ID and notarized by Apple.</li></ul>]]></description>
+      <enclosure url="https://github.com/orangemacdotcom/AgentCLI/releases/download/v1.0/Agent-CLI.zip" type="application/octet-stream" sparkle:edSignature="Q+bvnXSqnj+Y0L4U1OQvXJKOWS7bUalT0NH/i7V5HOj+xgbwiyeiuBZjui6yxiVYlstmzcL4xY5WBFUCdX8tAA==" length="7419276"></enclosure>
+    </item>
   </channel>
-</rss>
+</rss><!-- sparkle-signatures:
+edSignature: KetDvho0uHwFCVu0rdp3nAiFuMxzMotEWQGATwNaJin8W2YLOL9ISRD78Wm8XacNYshIRIlD71gZeaNcXeCgCQ==
+length: 3283
+-->
