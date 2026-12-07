@@ -36,7 +36,18 @@ jobs:
       - run: npm ci
       # Includes a test that only runs on Windows: arguments full of quotes, &, |, % and !
       # must reach an npm-style claude.cmd unchanged through cmd.exe.
-      - run: npm test
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test.log
+      # Puts the failing tests' output in an annotation, readable even when logs aren't.
+      - name: Report test failures
+        if: failure()
+        shell: bash
+        run: |
+          body=$(grep -vE '^\s*$' test.log | grep -A25 -E 'not ok|✖' | head -60 | sed -e 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Test failures::${body}"
       - run: npm run dist:win
       - uses: actions/upload-artifact@v4
         with:
