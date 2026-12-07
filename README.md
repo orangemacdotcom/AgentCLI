@@ -344,6 +344,20 @@ Quick fixes for common problems. For anything else, see the [support page](https
 
 ## Release notes
 
+### Windows (coming soon)
+
+Agent CLI for Windows is in testing and not released yet. It's in [`windows/`](windows/) and has:
+
+- **Tabs and the agent picker.** One `claude` session per tab. The picker lists the same agents as on the Mac, with search, a folder chooser, recent folders and an optional first message.
+- **Resume.** Press Enter in a tab whose session ended to resume it. Sessions that were open when you quit reopen next time, each picking up its conversation where it left off.
+- **Notifications.** When a session needs you, Windows shows a notification, the tab gets a dot and the taskbar button flashes.
+- **Windows Terminal-style editing.** Ctrl+C copies selected text and otherwise interrupts, Ctrl+V pastes, and right-click opens a menu. Drop files on a session to type their paths.
+- **Settings and help.** The Mac app's six themes (Midnight by default), font, cursor, scrollback, extra `claude` arguments, and help inside the app (F1).
+- **Finds `claude` on its own,** whether Claude Code was installed with its installer or with npm.
+- **Windows 10 and 11,** on x64 and Arm PCs.
+
+Not done yet: a signed installer, automatic updates and the run-options list.
+
 ### 1.0
 
 - **Agent picker.** Lists your agents from `~/.claude/agents`, the project folder's `.claude/agents` and installed plugins, each shown once. Type to search by name, role or description; the arrow keys and Return work while you type.
