@@ -101,6 +101,12 @@ brew trust --cask orangemacdotcom/tap/agent-cli
 brew install --cask orangemacdotcom/tap/agent-cli
 ```
 
+If you already have Agent CLI in your Applications folder (from the download, for example), Homebrew stops with "It seems there is already an App". Add `--adopt` to have Homebrew take over that copy instead:
+
+```bash
+brew install --cask --adopt orangemacdotcom/tap/agent-cli
+```
+
 Agent CLI updates itself, so `brew upgrade` leaves it alone unless you add `--greedy`.
 
 ### Build from source
