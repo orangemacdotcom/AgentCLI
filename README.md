@@ -29,7 +29,7 @@ Agent CLI wraps the [Claude Code](https://docs.claude.com/en/docs/claude-code) c
 - **Sessions outlive the window.** Close the window and your sessions keep working in the background. Bring them back from the menu bar at any time.
 
 > [!NOTE]
-> Yes, this is a graphical app whose whole job is to run a command-line tool. We know. The terminal is still right there in every tab; Agent CLI just saves you from remembering which agent takes which flags, and gives your long-running sessions somewhere to live besides a pile of Terminal windows.
+> Yes, this is a graphical app whose whole job is to run a command-line tool. We know. One of our friends specifically called us out about it. We feel shame. We still built it because the terminal is still right there in every tab; Agent CLI just saves you from remembering which agent takes which flags, and gives your long-running sessions somewhere to live besides a pile of Terminal windows. Think of this as chaotic good.
 
 ## Help and support
 
