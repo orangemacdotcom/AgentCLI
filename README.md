@@ -91,6 +91,12 @@ You also need the [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI
 
 ### Homebrew
 
+Homebrew only loads casks from taps you've trusted, so trust the cask first, then install it:
+
+```bash
+brew trust --cask orangemacdotcom/tap/agent-cli
+```
+
 ```bash
 brew install --cask orangemacdotcom/tap/agent-cli
 ```
@@ -339,7 +345,7 @@ Quick fixes for common problems. For anything else, see the [support page](https
 - **Drag and drop.** Drop files, folders or images onto a session to paste their paths. Images from a browser, screenshots, Mail attachments and Photos are saved as files first.
 - **Configurable terminal.** Fonts, colors and theme presets (Midnight by default), cursor, scrollback and more, applied to open tabs as you change them.
 - **Automatic updates.** Agent CLI checks for new versions and asks before installing them. Choose **Check for Updates…** in the Agent CLI menu to check now.
-- **Homebrew.** Install with `brew install --cask orangemacdotcom/tap/agent-cli`.
+- **Homebrew.** Install with `brew install --cask orangemacdotcom/tap/agent-cli`, after `brew trust --cask orangemacdotcom/tap/agent-cli`.
 - **Open source.** Available under the MIT License. Universal, signed with Developer ID and notarized by Apple.
 
 All releases are on the [Releases page](https://github.com/orangemacdotcom/AgentCLI/releases).
