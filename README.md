@@ -6,7 +6,7 @@
 
 **A native macOS home for your Claude Code agents. One agent per tab, and sessions that keep running after you close the window.**
 
-An app by [OrangeMac](https://orangemac.com)
+An app by [OrangeMac](https://orangemac.com). 🌴 Made in South Carolina.
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
