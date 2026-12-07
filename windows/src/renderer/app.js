@@ -44,7 +44,8 @@ function renderTabs() {
     ${t.attention ? '<i class="dot" aria-label="Needs attention"></i>' : ''}<span class="label">${esc(label(t))}</span>
     <button class="x${t.ask ? ' ask' : ''}" data-close="${t.id}" aria-label="Close tab">${t.ask ? 'End session?' : '×'}</button></div>`).join('');
   api.setAttention(tabs.filter(t => t.attention).length);
-  document.title = active?.view === 'term' ? `${label(active)} — Agent CLI` : 'Agent CLI';
+  const app = /-alpha/.test(INFO.version) ? 'Agent CLI (Alpha)' : 'Agent CLI';
+  document.title = active?.view === 'term' ? `${label(active)} — ${app}` : app;
 }
 
 function closePanels() { $('#help').hidden = true; $('#settings').hidden = true; }
@@ -352,6 +353,8 @@ function fillHelp() {
   INFO = await api.info();
   S = INFO.settings; HOME = INFO.home; IS_WIN = INFO.platform === 'win32'; IS_MAC = INFO.platform === 'darwin';
   applyTheme(); fillSettings(); fillHelp();
+  const alpha = /-alpha/.test(INFO.version);
+  $('#stage').hidden = !alpha; $('#alphanote').hidden = !alpha;
   await restore();
 })();
 }

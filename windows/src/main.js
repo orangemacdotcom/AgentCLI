@@ -14,6 +14,7 @@ const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
 const HOME = os.homedir();
 const SUPPORT_URL = 'https://orangemac.com/AgentCLI-Support.html';
+const isPrerelease = () => /-(alpha|beta)/.test(app.getVersion());
 
 // For testing: a separate settings folder.
 if (process.env.AGENTCLI_USER_DATA) app.setPath('userData', process.env.AGENTCLI_USER_DATA);
@@ -85,7 +86,7 @@ function createWindow() {
 }
 
 function openExternal(url) {
-  if (/^https?:\/\//i.test(String(url))) shell.openExternal(url).catch(() => {});
+  if (/^(https?:\/\/|mailto:)/i.test(String(url))) shell.openExternal(url).catch(() => {});
 }
 
 // ---------- Menu ----------
@@ -133,7 +134,8 @@ function buildMenu() {
 function showAbout() {
   dialog.showMessageBox(win, {
     type: 'info', title: 'About Agent CLI', message: `Agent CLI ${app.getVersion()}`,
-    detail: `An app by OrangeMac. Help and support: ${SUPPORT_URL}\n\n` +
+    detail: (isPrerelease() ? 'This is an alpha version: an early test release that may have bugs. Please report problems to support@orangemac.com.\n\n' : '') +
+      `An app by OrangeMac. Help and support: ${SUPPORT_URL}\n\n` +
       'Terminal by xterm.js (MIT License) and node-pty (MIT License). Built with Electron (MIT License).\n' +
       'Courier Prime Code © 2015 Quote-Unquote Apps, licensed under the SIL Open Font License 1.1.',
   });

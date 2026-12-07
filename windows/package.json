@@ -1,7 +1,7 @@
 {
   "name": "agent-cli",
   "productName": "Agent CLI",
-  "version": "1.0.0",
+  "version": "1.0.0-alpha.1",
   "description": "Run Claude Code agents in tabs.",
   "author": "OrangeMac LLC",
   "license": "MIT",

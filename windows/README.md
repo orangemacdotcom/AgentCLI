@@ -2,6 +2,8 @@
 
 An app by [OrangeMac](https://orangemac.com). Help and support: [orangemac.com/AgentCLI-Support.html](https://orangemac.com/AgentCLI-Support.html).
 
+> **Alpha.** [Download 1.0.0-alpha.1](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.1), an early test version: `-x64.exe` for most PCs, `-arm64.exe` for Arm PCs. The installer isn't signed, so SmartScreen warns first (**More info** → **Run anyway**). Report problems to support@orangemac.com.
+
 Agent CLI runs [Claude Code](https://claude.com/claude-code) agents in tabs. Pick an agent and a folder, and each tab runs `claude` with that agent, in a built-in terminal. It's the Windows version of the Mac app, built with Electron, [xterm.js](https://xtermjs.org) and [node-pty](https://github.com/microsoft/node-pty). It also runs on macOS, which is handy for development.
 
 ## What it does

@@ -39,7 +39,11 @@ Found a bug in the code, or want to contribute? [Open an issue](https://github.c
 
 ## Windows version
 
-A Windows version is in progress in [`windows/`](windows/). It's built with Electron, the xterm.js terminal and node-pty, and it has the same tabs, agent picker, resume and notifications. It isn't released yet: it still needs testing on real Windows PCs and a code-signing certificate. See [windows/README.md](windows/README.md) to build it.
+**Alpha.** An early test version for Windows 10 and 11 is available: [download Agent CLI for Windows 1.0.0-alpha.1](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.1). Choose `AgentCLI-Setup-1.0.0-alpha.1-x64.exe` for most PCs, or the `-arm64` file for Arm PCs such as Snapdragon laptops. It may have bugs; please report problems to [support@orangemac.com](mailto:support@orangemac.com).
+
+The installer isn't signed yet, so Windows SmartScreen warns before it runs: click **More info**, then **Run anyway**. You need [Claude Code](https://claude.com/claude-code) installed and signed in first.
+
+It's built with Electron, the xterm.js terminal and node-pty, in [`windows/`](windows/), and has the same tabs, agent picker, resume and notifications as the Mac app. See [windows/README.md](windows/README.md) to build it yourself.
 
 ## Features
 
@@ -344,9 +348,9 @@ Quick fixes for common problems. For anything else, see the [support page](https
 
 ## Release notes
 
-### Windows (coming soon)
+### Windows 1.0.0-alpha.1
 
-Agent CLI for Windows is in testing and not released yet. It's in [`windows/`](windows/) and has:
+The first test version of Agent CLI for Windows ([download](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.1)). It's an alpha, so expect bugs. It has:
 
 - **Tabs and the agent picker.** One `claude` session per tab. The picker lists the same agents as on the Mac, with search, a folder chooser, recent folders and an optional first message.
 - **Resume.** Press Enter in a tab whose session ended to resume it. Sessions that were open when you quit reopen next time, each picking up its conversation where it left off.
@@ -356,7 +360,7 @@ Agent CLI for Windows is in testing and not released yet. It's in [`windows/`](w
 - **Finds `claude` on its own,** whether Claude Code was installed with its installer or with npm.
 - **Windows 10 and 11,** on x64 and Arm PCs.
 
-Not done yet: a signed installer, automatic updates and the run-options list.
+Not done yet: a signed installer, automatic updates and the run-options list. Not yet tested on many Windows PCs.
 
 ### 1.0
 

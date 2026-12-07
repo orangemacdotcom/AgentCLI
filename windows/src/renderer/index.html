@@ -12,6 +12,7 @@
   <nav id="tabs" role="tablist" aria-label="Tabs"></nav>
   <button id="add" class="icon" title="New tab" aria-label="New tab">+</button>
   <span class="grow"></span>
+  <span id="stage" class="stage" hidden title="An early test version that may have bugs">Alpha</span>
   <button id="settingsbtn" class="icon" title="Settings" aria-label="Settings">⚙</button>
   <button id="helpbtn" class="icon" title="Help" aria-label="Help">?</button>
 </header>
@@ -72,6 +73,7 @@
     <div class="doc">
       <div class="row between"><h1>Using Agent CLI</h1><button class="ghost" data-close>Done</button></div>
       <p class="sub">Agent CLI opens Claude Code sessions in tabs. Each tab runs the <code>claude</code> command with the agent and folder you pick.</p>
+      <p class="sub" id="alphanote" hidden><b>This is an alpha version</b>, an early test release that may have bugs. Please tell us about problems at <a href="mailto:support@orangemac.com">support@orangemac.com</a>.</p>
       <nav class="chips"><a class="chip" href="#h-setup">Set up</a><a class="chip" href="#h-use">Start a session</a><a class="chip" href="#h-agents">Agents</a><a class="chip" href="#h-keys">Shortcuts</a><a class="chip" href="#h-know">Good to know</a><a class="chip" href="#h-fix">Troubleshooting</a></nav>
 
       <h2 id="h-setup">Set up</h2>
