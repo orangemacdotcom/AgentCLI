@@ -36,6 +36,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .icon:hover { background: var(--line); color: var(--ink); }
 #add { font-size: 21px; }
 .grow { flex: 1; }
+.stage { font-size: 11px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 1px 8px; margin: 0 6px 9px 0; flex: none; }
 
 #main { position: relative; flex: 1; }
 .view { position: absolute; inset: 0; }
