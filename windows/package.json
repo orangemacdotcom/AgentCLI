@@ -9,7 +9,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "dist:win": "electron-builder --win --x64 --publish never && electron-builder --win --arm64 --publish never",
     "dist:mac": "electron-builder --mac --dir --publish never",
     "postinstall": "node scripts/postinstall.js"
