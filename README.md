@@ -37,6 +37,10 @@ Agent CLI is an [OrangeMac](https://orangemac.com) product. For help, questions 
 
 Found a bug in the code, or want to contribute? [Open an issue](https://github.com/orangemacdotcom/AgentCLI/issues) here on GitHub.
 
+## Windows version
+
+A Windows version is in progress in [`windows/`](windows/). It's built with Electron, the xterm.js terminal and node-pty, and it has the same tabs, agent picker, resume and notifications. It isn't released yet: it still needs testing on real Windows PCs and a code-signing certificate. See [windows/README.md](windows/README.md) to build it.
+
 ## Features
 
 | Feature | Description |

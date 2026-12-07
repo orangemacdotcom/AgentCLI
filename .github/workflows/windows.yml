@@ -1,0 +1,73 @@
+# Builds and tests the Windows version (in windows/) on Windows, and keeps the
+# installers as a downloadable artifact. Unsigned: there's no code-signing certificate yet.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['windows/**', '.github/workflows/windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: windows
+
+jobs:
+  windows:
+    name: Test and build installers (x64 and Arm64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+      - run: npm ci
+      # Includes a test that only runs on Windows: arguments full of quotes, &, |, % and !
+      # must reach an npm-style claude.cmd unchanged through cmd.exe.
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test.log
+      # Puts the failing tests' output in an annotation, readable even when logs aren't.
+      - name: Report test failures
+        if: failure()
+        shell: bash
+        run: |
+          body=$(grep -vE '^\s*$' test.log | grep -A25 -E 'not ok|✖' | head -60 | sed -e 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Test failures::${body}"
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentCLI-Windows
+          path: windows/dist/*.exe
+          if-no-files-found: error
+
+  others:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows/package-lock.json
+      - run: npm ci
+      - run: npm test
