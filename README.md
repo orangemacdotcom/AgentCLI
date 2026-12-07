@@ -6,6 +6,8 @@
 
 **A native macOS home for your Claude Code agents. One agent per tab, and sessions that keep running after you close the window.**
 
+An app by [OrangeMac](https://orangemac.com)
+
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-000000?logo=apple&logoColor=white)
 ![Swift 5.9](https://img.shields.io/badge/Swift-5.9-F05138?logo=swift&logoColor=white)
 ![Xcode 26](https://img.shields.io/badge/Xcode-26-147EFB?logo=xcode&logoColor=white)
@@ -13,7 +15,7 @@
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **[⬇︎ Download Agent CLI for macOS](https://github.com/orangemacdotcom/AgentCLI/releases/latest/download/Agent-CLI.zip)**<br>
-<sub>Universal (Apple silicon and Intel) · macOS 13 or later · Notarized by Apple · <a href="#release-notes">What's new</a></sub>
+<sub>Universal (Apple silicon and Intel) · macOS 13 or later · Notarized by Apple · <a href="#release-notes">What's new</a> · <a href="https://orangemac.com/AgentCLI-Support.html">Help and support</a></sub>
 
 </div>
 
@@ -28,6 +30,12 @@ Agent CLI wraps the [Claude Code](https://docs.claude.com/en/docs/claude-code) c
 
 > [!NOTE]
 > Yes, this is a graphical app whose whole job is to run a command-line tool. We know. The terminal is still right there in every tab; Agent CLI just saves you from remembering which agent takes which flags, and gives your long-running sessions somewhere to live besides a pile of Terminal windows.
+
+## Help and support
+
+Agent CLI is an [OrangeMac](https://orangemac.com) product. For help, questions and feedback, visit the **[Agent CLI support page](https://orangemac.com/AgentCLI-Support.html)**, which has setup steps, answers to common questions and how to reach us. You can also email [support@orangemac.com](mailto:support@orangemac.com).
+
+Found a bug in the code, or want to contribute? [Open an issue](https://github.com/orangemacdotcom/AgentCLI/issues) here on GitHub.
 
 ## Features
 
@@ -307,10 +315,12 @@ docs/images/                   Images used in this README
 
 ## Troubleshooting
 
+Quick fixes for common problems. For anything else, see the [support page](https://orangemac.com/AgentCLI-Support.html).
+
 | Problem | Solution |
 | --- | --- |
 | `command not found: claude` in a tab | Make sure `claude` is on your `PATH` in an interactive zsh: `zsh -l -i -c 'which claude'` |
-| An agent is missing from the picker | The agent's `.md` file must be in `~/.claude/agents` and have YAML front matter with a `name:` field. |
+| An agent is missing from the picker | The agent's `.md` file must be in `~/.claude/agents`, the project folder's `.claude/agents` or an installed plugin, and have YAML front matter with a `name:` field. |
 | An agent's run options are wrong or incomplete | Click ↻ on the options screen, or use **Custom instructions…**. Clearer start instructions in the agent's file, or in `~/.claude/agents/README.txt`, give better options. |
 | About says "Not signed in" | Run `claude auth login` in a tab. |
 | Dropping a file does nothing | Drop it on the terminal area of a running session, not on the agent picker or a tab that has ended. If macOS asks for access to the file's folder, allow it. |
