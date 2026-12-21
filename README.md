@@ -386,8 +386,12 @@ Quick fixes for common problems. For anything else, see the [support page](https
 
 ### Unreleased
 
-- **⌘W closes only the current tab.** It used to hide every window. Closing a window's last tab now closes that window; ⌘⇧W still hides Agent CLI and keeps sessions running. On Windows, closing the last tab (Ctrl+Shift+W) now closes the window too, instead of opening a new tab.
 - **Rust version (preview).** A rewrite in Rust with Tauri, in `app/`, for macOS, Windows and Linux. See [Rust version](#rust-version-preview).
+- **Windows: closing the last tab closes the window.** Ctrl+Shift+W on the last tab used to open a new tab instead.
+
+### 1.0.1
+
+- **⌘W closes only the current tab.** It used to hide every window. Closing a window's last tab closes that window. ⌘⇧W and the close button still hide Agent CLI and keep your sessions running.
 
 ### Windows 1.0.0-alpha.1
 

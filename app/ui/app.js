@@ -45,6 +45,8 @@ const plain = s => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
 let INFO, S, HOME, IS_WIN, IS_MAC;
 let tabs = [], active = null, seq = 0, agents = [];
 const byPty = new Map();
+const early = new Map();   // events for a session whose start call hasn't returned yet, by its id
+let starting = 0;
 const pick = { agent: '__plain__', dir: '', query: '', loadedFor: null, status: {}, options: null, optionsFor: null, optionsError: '', choice: null };
 const CUSTOM = '__custom__', JUST_OPEN = '__open__';
 
@@ -327,7 +329,11 @@ async function start(t, { agent, dir, prompt, runLabel, resume }) {
   if (t === active) show(t); else renderTabs();
   await document.fonts.load(`${S.fontSize}px "${S.fontFamily}"`).catch(() => {});
   fit(t);
-  const r = await api.pty.start({ agent: agent.cli, dir, prompt: prompt || '', resume: resume || null, cols: t.term.cols, rows: t.term.rows });
+  starting++;
+  const r = await api.pty.start({ agent: agent.cli, dir, prompt: prompt || '', resume: resume || null, cols: t.term.cols, rows: t.term.rows })
+    .catch(e => ({ error: 'spawn', message: plain(e) }));
+  const replay = r.id && tabs.includes(t) ? register(r.id, t) : null;
+  if (!--starting) early.clear();
   t.starting = false;
   if (!tabs.includes(t)) { if (r.id) api.pty.kill(r.id); return; }   // closed while starting
   if (r.error) {
@@ -341,9 +347,9 @@ async function start(t, { agent, dir, prompt, runLabel, resume }) {
     return;
   }
   Object.assign(t, { ptyId: r.id, sessionId: r.sessionId, running: true });
-  byPty.set(r.id, t);
   saveTabs();
   renderTabs();
+  replay();
 }
 
 /** Enter after a session ended picks up the same conversation; ⌘R starts the same run afresh. */
@@ -356,9 +362,20 @@ async function restart(t, { resume = false } = {}) {
   start(t, { agent: t.agent, dir: t.dir, prompt: t.prompt, runLabel: t.runLabel, resume: id });
 }
 
-on('pty:data', ({ id, data }) => byPty.get(id)?.term.write(data));
-on('pty:alert', ({ id, text }) => { const t = byPty.get(id); if (t) attention(t, text); });
-on('pty:exit', ({ id, code }) => {
+/** Runs `fn` for a session's events. Rust can send output, or even the exit, before the page has
+ *  the session's id; those wait until `register`. */
+const onSession = (event, fn) => on(event, p => {
+  if (byPty.has(p.id)) fn(p);
+  else if (starting) early.set(p.id, [...(early.get(p.id) || []), () => fn(p)]);
+});
+function register(id, t) {
+  byPty.set(id, t);
+  const waiting = early.get(id) || []; early.delete(id);
+  return () => waiting.forEach(run => run());
+}
+onSession('pty:data', ({ id, data }) => byPty.get(id)?.term.write(data));
+onSession('pty:alert', ({ id, text }) => { const t = byPty.get(id); if (t) attention(t, text); });
+onSession('pty:exit', ({ id, code }) => {
   const t = byPty.get(id); if (!t) return;
   byPty.delete(id);
   const byApp = t.endedByApp;

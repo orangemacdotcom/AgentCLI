@@ -129,13 +129,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Showing and hiding
 
-    /// Red close button / ⌘⇧W: hide every window and the Dock icon; sessions keep running.
     /// ⌘W in a window that isn't a session tab (Settings, About): close it as usual.
     /// Session tabs handle ⌘W themselves (TabWindowController.closeTab) and never get here.
     @objc func closeTab(_ sender: Any?) {
         NSApp.keyWindow?.performClose(sender)
     }
 
+    /// Red close button / ⌘⇧W: hide every window and the Dock icon; sessions keep running.
     @objc func hideAllWindows(_ sender: Any?) {
         NSApp.hide(nil)
         hideFromDock()
