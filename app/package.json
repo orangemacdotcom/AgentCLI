@@ -1,0 +1,19 @@
+{
+  "name": "agent-cli",
+  "productName": "Agent CLI",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Run Claude Code agents in tabs. The app is Rust (Tauri); npm only supplies the xterm.js terminal for its page.",
+  "license": "MIT",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "dev": "cargo tauri dev",
+    "build": "cargo tauri build",
+    "test": "cargo test --manifest-path src-tauri/Cargo.toml"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0"
+  }
+}
