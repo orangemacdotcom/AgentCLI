@@ -95,6 +95,33 @@ fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
     ws.iter().find(|w| w.is_focused().unwrap_or(false)).cloned().or_else(|| ws.into_iter().rev().find(|w| w.is_visible().unwrap_or(false)))
 }
 
+/// The window in front when it isn't one of ours, such as the About panel. `focused_window` can't
+/// see it and would answer with the session window behind it.
+#[cfg(target_os = "macos")]
+fn panel_in_front(app: &AppHandle) -> Option<objc2::rc::Retained<objc2_app_kit::NSWindow>> {
+    if windows(app).iter().any(|w| w.is_focused().unwrap_or(false)) {
+        return None;
+    }
+    let main_thread = objc2::MainThreadMarker::new()?;
+    objc2_app_kit::NSApplication::sharedApplication(main_thread).keyWindow()
+}
+
+/// ⌘W, ⌘R and ⌘K act on the window in front, never on a session behind a panel: ⌘W closes the
+/// panel, the others do nothing there. Returns whether a panel took the action.
+fn panel_takes(app: &AppHandle, action: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    if matches!(action, "closeTab" | "restart" | "clear") {
+        if let Some(panel) = panel_in_front(app) {
+            if action == "closeTab" {
+                panel.performClose(None);
+            }
+            return true;
+        }
+    }
+    let _ = (app, action);
+    false
+}
+
 /// Sends a menu action ("newTab", "closeTab"…) to the window in front, opening one if needed.
 fn send_action(app: &AppHandle, action: &str) {
     match focused_window(app) {
@@ -683,6 +710,7 @@ fn on_menu(app: &AppHandle, id: &str) {
             }
         }
         id if id.starts_with("ctx:") => send_action(app, &id[4..]),
+        other if panel_takes(app, other) => {}
         other => send_action(app, other),
     }
 }
