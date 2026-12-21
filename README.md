@@ -39,7 +39,7 @@ Found a bug in the code, or want to contribute? [Open an issue](https://github.c
 
 ## Windows version
 
-**Alpha.** An early test version for Windows 10 and 11 is available: [download Agent CLI for Windows 1.0.0-alpha.1](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.1). Choose `AgentCLI-Setup-1.0.0-alpha.1-x64.exe` for most PCs, or the `-arm64` file for Arm PCs such as Snapdragon laptops. It may have bugs; please report problems to [support@orangemac.com](mailto:support@orangemac.com).
+**Alpha.** An early test version for Windows 10 and 11 is available: [download Agent CLI for Windows 1.0.0-alpha.2](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.2). Choose `AgentCLI-Setup-1.0.0-alpha.2-x64.exe` for most PCs, or the `-arm64` file for Arm PCs such as Snapdragon laptops. It may have bugs; please report problems to [support@orangemac.com](mailto:support@orangemac.com).
 
 The installer isn't signed yet, so Windows SmartScreen warns before it runs: click **More info**, then **Run anyway**. You need [Claude Code](https://claude.com/claude-code) installed and signed in first.
 
@@ -387,7 +387,12 @@ Quick fixes for common problems. For anything else, see the [support page](https
 ### Unreleased
 
 - **Rust version (preview).** A rewrite in Rust with Tauri, in `app/`, for macOS, Windows and Linux. See [Rust version](#rust-version-preview).
-- **Windows: closing the last tab closes the window.** Ctrl+Shift+W on the last tab used to open a new tab instead.
+
+### Windows 1.0.0-alpha.2
+
+The second test version of Agent CLI for Windows ([download](https://github.com/orangemacdotcom/AgentCLI/releases/tag/windows-v1.0.0-alpha.2)).
+
+- **Closing the last tab closes the window.** Ctrl+Shift+W on the last tab used to open a new tab instead.
 
 ### 1.0.1
 
