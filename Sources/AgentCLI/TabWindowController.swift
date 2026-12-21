@@ -272,6 +272,13 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
         (NSApp.delegate as? AppDelegate)?.hideAllWindows(sender)
     }
 
+    /// ⌘W: closes just this tab; when it's the window's only tab, the window goes with it.
+    /// (Not `performClose(_:)`, which presses the red button, and that hides every window.)
+    @objc func closeTab(_ sender: Any?) {
+        guard let window else { return }
+        if windowShouldClose(window) { window.close() }
+    }
+
     override func newWindowForTab(_ sender: Any?) {
         (NSApp.delegate as? AppDelegate)?.newTab(sender)
     }

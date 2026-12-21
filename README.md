@@ -45,6 +45,14 @@ The installer isn't signed yet, so Windows SmartScreen warns before it runs: cli
 
 It's built with Electron, the xterm.js terminal and node-pty, in [`windows/`](windows/), and has the same tabs, agent picker, resume and notifications as the Mac app. See [windows/README.md](windows/README.md) to build it yourself.
 
+## Rust version (preview)
+
+Agent CLI is being rewritten in Rust with [Tauri](https://tauri.app), in [`app/`](app/). One codebase builds the app for macOS, Windows and Linux, and it will replace both the Swift Mac app and the Electron Windows app once it's released.
+
+Rust runs each tab's `claude` in a pseudo-terminal (portable-pty), reads the agents and their run options, keeps settings, and owns windows, menus and the menu bar icon. Each window's page draws its tabs with the xterm.js terminal. It has the Mac app's features (agent picker, run options, background sessions in the menu bar, notifications, tabs that come back, drag and drop) with the Windows app's Ctrl-based shortcuts on Windows and Linux.
+
+Not done yet: notarized and signed release builds, automatic updates, opening the right tab from a clicked notification, and saving images dragged in without a file. To build it, see [Development › Rust app](#rust-app-tauri).
+
 ## Features
 
 | Feature | Description |
@@ -145,7 +153,7 @@ This builds `build/Agent CLI.app` and copies it to `~/Applications`. Leave out `
 | --- | --- |
 | <kbd>⌘</kbd> <kbd>N</kbd> | New window (asks for an agent) |
 | <kbd>⌘</kbd> <kbd>T</kbd> | New tab (asks for an agent) |
-| <kbd>⌘</kbd> <kbd>W</kbd> | Close tab and end its session (asks first if Claude is running) |
+| <kbd>⌘</kbd> <kbd>W</kbd> | Close tab and end its session (asks first if Claude is running). Closing a window's last tab closes the window. |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>W</kbd> | Close window; sessions keep running |
 | <kbd>⌘</kbd> <kbd>R</kbd> | Restart the session in this tab |
 | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>[</kbd> / <kbd>]</kbd> | Previous / next tab |
@@ -243,6 +251,34 @@ To build from the command line, add a flag that skips the plug-in trust prompt:
 
 ```bash
 xcodebuild -project AgentCLI.xcodeproj -scheme "Agent CLI" -skipPackagePluginValidation build
+```
+
+### Rust app (Tauri)
+
+You need [Rust](https://rustup.rs), Node.js (only to fetch xterm.js) and the Tauri CLI. On Linux, also Tauri's [system packages](https://tauri.app/start/prerequisites/).
+
+```bash
+cargo install tauri-cli --version "^2" --locked
+cd app
+npm install
+cargo tauri dev
+```
+
+`cargo tauri build` makes the app and installers in `app/src-tauri/target/release/bundle`. `npm test` runs the Rust tests. The app keeps its settings in `agent-cli.json` in its data folder (`~/Library/Application Support/com.orangemac.agentcli` on a Mac).
+
+```
+app/
+  ui/                          The page: tabs, agent picker, settings and help (xterm.js)
+  scripts/vendor.mjs           Copies xterm.js into ui/vendor
+  src-tauri/
+    tauri.conf.json            App name, version, bundle and security settings
+    capabilities/default.json  What the page may call
+    src/lib.rs                 Windows, menus, menu bar icon, notifications, commands the page calls
+    src/pty.rs                 One pseudo-terminal per tab; spots Claude's "needs you" alerts
+    src/command.rs             Finds claude and builds its command line (macOS, Windows, Linux)
+    src/agents.rs              Finds your, project and plugin agents
+    src/options.rs             Run options: asks Claude once per agent, caches the answer
+    src/store.rs               Settings and saved tabs
 ```
 
 ### Swift Package Manager
@@ -347,6 +383,15 @@ Quick fixes for common problems. For anything else, see the [support page](https
 | The window is gone but the app is running | Click the Agent CLI icon in the menu bar and choose **Open Current Session**. |
 
 ## Release notes
+
+### Unreleased
+
+- **Rust version (preview).** A rewrite in Rust with Tauri, in `app/`, for macOS, Windows and Linux. See [Rust version](#rust-version-preview).
+- **Windows: closing the last tab closes the window.** Ctrl+Shift+W on the last tab used to open a new tab instead.
+
+### 1.0.1
+
+- **⌘W closes only the current tab.** It used to hide every window. Closing a window's last tab closes that window. ⌘⇧W and the close button still hide Agent CLI and keep your sessions running.
 
 ### Windows 1.0.0-alpha.1
 

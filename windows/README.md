@@ -8,7 +8,7 @@ Agent CLI runs [Claude Code](https://claude.com/claude-code) agents in tabs. Pic
 
 ## What it does
 
-- **Tabs.** Each tab is one `claude` session. New tab: Ctrl+Shift+T. Close: Ctrl+Shift+W. Switch: Ctrl+Tab.
+- **Tabs.** Each tab is one `claude` session. New tab: Ctrl+Shift+T. Close: Ctrl+Shift+W (closing the last tab closes the window). Switch: Ctrl+Tab.
 - **Agent picker.** Lists your agents (`%USERPROFILE%\.claude\agents`), your organization's plugin agents, plugins you turned on, and the chosen folder's project agents, with the same rules as the Mac app: aliases such as "Moriarty (qa)", one entry per agent, most-used first.
 - **First message.** Optional; sent as soon as the agent starts.
 - **Resume.** Each session gets a known id. When a session ends, Enter in its tab resumes it. When you quit, open sessions reopen next time, picking up where they left off.

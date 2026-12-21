@@ -202,6 +202,8 @@ function registerIpc() {
   ipcMain.handle('clipboard:read', e => (fromSender(e) ? clipboard.readText() : ''));
   ipcMain.on('clipboard:write', (e, text) => { if (fromSender(e) && typeof text === 'string' && text.length < 10_000_000) clipboard.writeText(text); });
   ipcMain.on('open-url', (e, url) => { if (fromSender(e)) openExternal(url); });
+  // The last tab was closed (its session, if any, was already confirmed and ended).
+  ipcMain.on('window:close', e => { if (fromSender(e)) { quitConfirmed = true; win.close(); } });
   ipcMain.handle('context-menu', (e, hasSelection) => new Promise(resolve => {
     if (!fromSender(e)) return resolve(null);
     const pick = a => () => resolve(a);

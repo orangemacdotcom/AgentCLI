@@ -74,8 +74,8 @@ function closeTab(t) {
   const i = tabs.indexOf(t);
   tabs.splice(i, 1);
   saveTabs();
-  if (!tabs.length) newTab();
-  else if (active === t) show(tabs[Math.min(i, tabs.length - 1)]);
+  if (!tabs.length) { api.closeWindow(); return; }   // last tab: close the window, as on the Mac
+  if (active === t) show(tabs[Math.min(i, tabs.length - 1)]);
   else renderTabs();
 }
 
@@ -340,8 +340,8 @@ function fillHelp() {
   for (const el of document.querySelectorAll('[data-key=mod]')) el.textContent = mod;
   for (const el of document.querySelectorAll('code[data-home]')) el.textContent = IS_WIN ? el.textContent.replace('~', '%USERPROFILE%').replace(/\//g, '\\') : el.textContent;
   const keys = IS_MAC
-    ? [['⌘T / ⌘W', 'New tab / close tab'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Next tab / previous tab'], ['⌘C / ⌘V', 'Copy / paste'], ['⌘= / ⌘- / ⌘0', 'Bigger / smaller / default text size'], ['⌘,', 'Settings'], ['⌘?', 'This help']]
-    : [['Ctrl+Shift+T / Ctrl+Shift+W', 'New tab / close tab'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Next tab / previous tab'],
+    ? [['⌘T / ⌘W', 'New tab / close tab (closing the last tab closes the window)'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Next tab / previous tab'], ['⌘C / ⌘V', 'Copy / paste'], ['⌘= / ⌘- / ⌘0', 'Bigger / smaller / default text size'], ['⌘,', 'Settings'], ['⌘?', 'This help']]
+    : [['Ctrl+Shift+T / Ctrl+Shift+W', 'New tab / close tab (closing the last tab closes the window)'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Next tab / previous tab'],
        ['Ctrl+C', 'Copy the selected text; with nothing selected it interrupts, as usual'], ['Ctrl+V or Ctrl+Shift+V', 'Paste'], ['Right-click', 'Copy, paste, select all, clear'],
        ['Ctrl+= / Ctrl+- / Ctrl+0', 'Bigger / smaller / default text size'], ['Ctrl+,', 'Settings'], ['F1', 'This help']];
   $('#keys').innerHTML = keys.map(([k, d]) => `<dt>${k.split(' / ').map(x => `<kbd>${esc(x)}</kbd>`).join(' / ')}</dt><dd>${esc(d)}</dd>`).join('');

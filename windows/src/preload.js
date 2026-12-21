@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('agentcli', {
   readClipboard: () => ipcRenderer.invoke('clipboard:read'),
   writeClipboard: text => ipcRenderer.send('clipboard:write', text),
   openUrl: url => ipcRenderer.send('open-url', url),
+  closeWindow: () => ipcRenderer.send('window:close'),
   contextMenu: hasSelection => ipcRenderer.invoke('context-menu', hasSelection),
   notify: (tabId, title, body) => ipcRenderer.send('notify', tabId, title, body),
   setAttention: count => ipcRenderer.send('attention', count),
