@@ -47,7 +47,7 @@ It's built with Electron, the xterm.js terminal and node-pty, in [`windows/`](wi
 
 ## Rust version (preview)
 
-Agent CLI is being rewritten in Rust with [Tauri](https://tauri.app), in [`app/`](app/). One codebase builds the app for macOS, Windows and Linux, and it will replace both the Swift Mac app and the Electron Windows app once it's released.
+[`app/`](app/) has an experimental version of Agent CLI written in Rust with [Tauri](https://tauri.app). One codebase builds it for macOS, Windows and Linux. It isn't released, and the Mac app stays in Swift.
 
 Rust runs each tab's `claude` in a pseudo-terminal (portable-pty), reads the agents and their run options, keeps settings, and owns windows, menus and the menu bar icon. Each window's page draws its tabs with the xterm.js terminal. It has the Mac app's features (agent picker, run options, background sessions in the menu bar, notifications, tabs that come back, drag and drop) with the Windows app's Ctrl-based shortcuts on Windows and Linux.
 
@@ -386,7 +386,7 @@ Quick fixes for common problems. For anything else, see the [support page](https
 
 ### Unreleased
 
-- **Rust version (preview).** A rewrite in Rust with Tauri, in `app/`, for macOS, Windows and Linux. See [Rust version](#rust-version-preview).
+- **Rust version (preview).** An experimental version in Rust with Tauri, in `app/`, for macOS, Windows and Linux. The Mac app stays in Swift. See [Rust version](#rust-version-preview).
 
 ### Windows 1.0.0-alpha.2
 
