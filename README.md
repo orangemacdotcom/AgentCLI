@@ -385,8 +385,10 @@ Quick fixes for common problems. For anything else, see the [support page](https
 
 ## Release notes
 
-### Unreleased
+### 1.0.2
 
+- **Open agents in one click.** Click an agent to see its options, or to start it straight away when there is nothing to choose. Click an option to start it, unless it needs input.
+- **Terminal tabs.** **New Terminal Session** on the agent picker opens a bash shell in your chosen folder, with your theme and a margin around the text.
 - **Rust version (preview).** An experimental version in Rust with Tauri, in `app/`, for macOS, Windows and Linux. The Mac app stays in Swift. See [Rust version](#rust-version-preview).
 
 ### Windows 1.0.0-alpha.2
