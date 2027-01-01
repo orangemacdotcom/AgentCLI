@@ -29,6 +29,17 @@ struct Agent: Identifiable, Hashable {
         role: nil,
         summary: "A plain Claude Code session with your default settings, no agent."
     )
+
+    /// A shell tab, opened with "New Terminal Session". Not part of the agent list.
+    static let terminal = Agent(
+        id: "__terminal__",
+        cliName: nil,
+        displayName: "Terminal",
+        role: nil,
+        summary: "A bash shell."
+    )
+
+    var isTerminal: Bool { id == Agent.terminal.id }
 }
 
 /// Reads the agents `claude --agent` can run: your own in ~/.claude/agents, the project's in

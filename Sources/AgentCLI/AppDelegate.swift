@@ -100,8 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showInDock()
         let alert = NSAlert()
         alert.messageText = running.count == 1
-            ? "End the running Claude session?"
-            : "End \(running.count) running Claude sessions?"
+            ? "End the running session?"
+            : "End \(running.count) running sessions?"
         alert.informativeText = running.map(\.sessionLabel).joined(separator: ", ")
         alert.addButton(withTitle: "Quit")
         alert.addButton(withTitle: "Cancel")
@@ -109,6 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.informativeText += running.count == 1
                 ? "\n\nIt'll reopen and pick up where it left off next time Agent CLI opens."
                 : "\n\nThey'll reopen and pick up where they left off next time Agent CLI opens."
+            if running.contains(where: \.isTerminal) {
+                alert.informativeText += " Terminal tabs reopen as new shells."
+            }
         }
         guard alert.runModal() == .alertFirstButtonReturn else { return .terminateCancel }
         saveTabs()

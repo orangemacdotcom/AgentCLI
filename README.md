@@ -59,6 +59,7 @@ Not done yet: notarized and signed release builds, automatic updates, opening th
 | --- | --- |
 | **Agent picker** | Lists the agents `claude --agent` can run: yours in `~/.claude/agents`, the project folder's `.claude/agents` (marked *project*), and those from installed plugins (marked with the plugin's name, run as `plugin:agent`). Your most-used agents come first, then the rest alphabetically. **Claude** starts a plain session with no agent. Type in the search field to filter by name, role or description; a ✓ marks agents whose run options are ready, and a spinner shows one still being read. |
 | **Run options** | After you choose an agent, Agent CLI offers the ways that agent can start, such as *One issue*, *All*, *Loop* or *Demo*. They're read from the agent's own definition, so new agents need no app changes. **Custom instructions…** and **Just open** are always available. |
+| **Terminal tabs** | **New Terminal Session** opens a bash shell in the chosen folder, with the same font and theme as Claude tabs. |
 | **Notifications** | When Claude asks for permission or input, rings the bell, or a session ends in a tab you aren't looking at, macOS shows a notification. Click it to open that tab. The tab gets a ● and the menu bar icon shows how many sessions need you. |
 | **Tabs come back** | Quit with sessions running, and they reopen next time with the same agents and folders, each resuming its conversation (`claude --resume`). |
 | **Recent folders** | The arrow on **Choose Folder…** lists the last three folders you started sessions in. |
@@ -140,8 +141,8 @@ This builds `build/Agent CLI.app` and copies it to `~/Applications`. Leave out `
 
 ## Usage
 
-1. Launch **Agent CLI**, choose an agent and a working folder, and click **Next**.
-2. Pick a run option, or choose **Custom instructions…** or **Just open**, and click **Run**.
+1. Launch **Agent CLI**, choose a working folder, and click an agent. An agent with no run options starts right away.
+2. Click a run option, or **Just open**, to start. For **Custom instructions…** and options that need text, type it and click **Run**.
 3. To share a file or screenshot with Claude, drag it onto the session.
 4. Press ⌘T for more agents in more tabs, or ⌘N for a separate window.
 5. Close the window when you're done looking. Your sessions keep running in the background.
@@ -160,7 +161,7 @@ This builds `build/Agent CLI.app` and copies it to `~/Applications`. Leave out `
 | <kbd>⌘</kbd> <kbd>,</kbd> | Settings |
 | <kbd>⌘</kbd> <kbd>Q</kbd> | Quit (asks first if sessions are running) |
 
-In the agent picker, type to search, use the arrow keys and <kbd>Return</kbd>, or double-click an agent. <kbd>Esc</kbd> clears the search, then cancels.
+In the agent picker, click an agent, or type to search and use the arrow keys and <kbd>Return</kbd>. <kbd>Esc</kbd> clears the search, then cancels.
 
 ## Settings
 
