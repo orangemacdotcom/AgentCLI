@@ -21,17 +21,21 @@ done
 
 APP="build/Agent CLI.app"
 mkdir -p build
+# The "native" build system, because Swift 6.4's default one stamps the app as built with the
+# macOS 13 SDK (so newer macOS draws it the old way) and puts both architectures in one folder.
+# SwiftPM has deprecated it, so this needs another answer before it's removed.
+SWIFT_BUILD=(swift build -c release --build-system native)
 if (( UNIVERSAL )); then
   # SwiftPM's own multi-arch build trips over SwiftTerm's build plug-in, so build each
   # architecture on its own and merge them with lipo.
-  swift build -c release --triple arm64-apple-macosx13.0
-  swift build -c release --triple x86_64-apple-macosx13.0
+  "${SWIFT_BUILD[@]}" --triple arm64-apple-macosx13.0
+  "${SWIFT_BUILD[@]}" --triple x86_64-apple-macosx13.0
   BINARY="build/AgentCLI-universal"
   lipo -create -output "$BINARY" \
     .build/arm64-apple-macosx/release/AgentCLI .build/x86_64-apple-macosx/release/AgentCLI
 else
-  swift build -c release
-  BINARY="$(swift build -c release --show-bin-path)/AgentCLI"
+  "${SWIFT_BUILD[@]}"
+  BINARY="$("${SWIFT_BUILD[@]}" --show-bin-path)/AgentCLI"
 fi
 
 rm -rf "$APP"
