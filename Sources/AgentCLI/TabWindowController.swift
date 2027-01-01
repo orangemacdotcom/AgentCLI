@@ -3,7 +3,7 @@ import Combine
 import SwiftTerm
 import SwiftUI
 
-/// One tab: starts with the agent picker, then hosts a Claude CLI session.
+/// One tab: starts with the agent picker, then hosts a Claude CLI session or a shell.
 /// What's saved about a running tab so it can come back after the app quits.
 struct SavedTab: Codable {
     var agentID: String
@@ -49,6 +49,8 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
     /// Cursor style (DECSCUSR code) last sent to this tab's terminal.
     private var appliedCursorStyle: Int?
 
+    var isTerminal: Bool { agent?.isTerminal == true }
+
     var sessionLabel: String {
         guard let agent else { return "New Tab" }
         return runLabel.map { "\(agent.label) · \($0)" } ?? agent.label
@@ -81,7 +83,8 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
             .throttle(for: .milliseconds(50), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] in self?.applySettings() }
         if let saved,
-           let agent = AgentCatalog.load(projectDirectory: saved.directory).first(where: { $0.id == saved.agentID }),
+           let agent = saved.agentID == Agent.terminal.id ? Agent.terminal
+               : AgentCatalog.load(projectDirectory: saved.directory).first(where: { $0.id == saved.agentID }),
            start(agent: agent, directory: saved.directory, prompt: saved.prompt, runLabel: saved.runLabel,
                  resumeSessionID: saved.sessionID.flatMap {
                      Self.conversationExists($0, directory: saved.directory) ? $0 : nil
@@ -155,8 +158,10 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
     private func start(agent: Agent, directory: String, prompt: String? = nil, runLabel: String? = nil,
                        fromPicker: Bool = false, resumeSessionID: String? = nil) -> Bool {
         guard let window, folderAvailable(directory) else { return false }
-        Prefs.lastAgentID = agent.id
-        if fromPicker { Prefs.recordUse(of: agent.id) }  // restarts don't count
+        if !agent.isTerminal {
+            Prefs.lastAgentID = agent.id
+            if fromPicker { Prefs.recordUse(of: agent.id) }  // restarts don't count
+        }
         Prefs.lastDirectory = directory
         self.agent = agent
         self.directory = directory
@@ -168,13 +173,34 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
         let tv = DroppableTerminalView(frame: window.contentLayoutRect, font: AppSettings.shared.font,
                                           options: AppSettings.shared.terminalOptions)
         tv.processDelegate = self
-        window.contentView = tv
+        // A shell gets a margin; Claude's own screen runs edge to edge. The margin is set up now,
+        // so the process starts with the right size.
+        window.contentView = agent.isTerminal
+            ? TerminalPaddingView(frame: window.contentLayoutRect, terminal: tv) : tv
         window.makeFirstResponder(tv)
         terminal = tv
         // A new terminal already starts with the cursor style from terminalOptions.
         appliedCursorStyle = AppSettings.shared.decscusr
         applySettings()
 
+        // zsh first, as for Claude, so bash inherits the same PATH and can find `claude`.
+        let command = agent.isTerminal ? "exec /bin/bash -l" : claudeCommand(agent: agent, prompt: prompt,
+                                                                           resumeSessionID: resumeSessionID)
+        if agent.isTerminal { sessionID = nil }
+
+        // Interactive login zsh so PATH matches Terminal (claude lives in ~/.local/bin via .zshrc).
+        tv.startProcess(executable: "/bin/zsh",
+                        args: ["-l", "-i", "-c", command],
+                        environment: environment(),
+                        execName: "zsh",
+                        currentDirectory: directory)
+        isRunning = true
+        updateTitle()
+        return true
+    }
+
+    /// The shell command that starts Claude in this tab. Also sets `sessionID`.
+    private func claudeCommand(agent: Agent, prompt: String?, resumeSessionID: String?) -> String {
         var command = "exec claude"
         if let name = agent.cliName { command += " --agent \(shellQuote(name))" }
         // Extra arguments are split into words and each word is quoted, so the setting can't
@@ -208,16 +234,7 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
         // "--" ends the options, so a message that starts with "-" is never read as a flag.
         // A resumed conversation doesn't send it again.
         if resumeSessionID == nil, let prompt, !prompt.isEmpty { command += " -- " + shellQuote(prompt) }
-
-        // Interactive login zsh so PATH matches Terminal (claude lives in ~/.local/bin via .zshrc).
-        tv.startProcess(executable: "/bin/zsh",
-                        args: ["-l", "-i", "-c", command],
-                        environment: environment(),
-                        execName: "zsh",
-                        currentDirectory: directory)
-        isRunning = true
-        updateTitle()
-        return true
+        return command
     }
 
     private static var channelCache: (stamp: String, value: Bool)?
@@ -293,6 +310,7 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
             let cursor = AppSettings.shared.decscusr
             AppSettings.shared.apply(to: terminal, window: window, sendCursorStyle: cursor != appliedCursorStyle)
             appliedCursorStyle = cursor
+            (terminal.superview as? TerminalPaddingView)?.update()
         }
         updateTitle()
     }
@@ -318,6 +336,8 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
         env["COLORTERM"] = "truecolor"
         env["TERM_PROGRAM"] = "AgentCLI"
         if env["LANG"] == nil { env["LANG"] = "en_US.UTF-8" }
+        // Without this, macOS's bash opens with a notice about switching to zsh.
+        if isTerminal { env["BASH_SILENCE_DEPRECATION_WARNING"] = "1" }
         return env.map { "\($0.key)=\($0.value)" }
     }
 
@@ -367,7 +387,8 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
             // Claude ended on its own (quit, exit, /exit): close the tab. That is a clean exit (0)
             // or an end by signal (nil; SwiftTerm can't report which signal). Error exits (1+) keep
             // the tab open so the output stays readable. Sessions the app ended are excluded above.
-            let normalEnd = exitCode == nil || exitCode == 0
+            // A shell exits with its last command's status, so any code is a normal `exit`.
+            let normalEnd = self.isTerminal || exitCode == nil || exitCode == 0
             if !endedByApp, normalEnd, AppSettings.shared.closeTabOnExit {
                 // No notification: the tab it would open is gone.
                 self.window?.close()
@@ -388,7 +409,9 @@ final class TabWindowController: NSWindowController, NSWindowDelegate, LocalProc
         guard isRunning, AppSettings.shared.confirmClose else { return true }
         let alert = NSAlert()
         alert.messageText = "End the \(sessionLabel) session?"
-        alert.informativeText = "Claude is still running in this tab. Closing it ends the session."
+        alert.informativeText = isTerminal
+            ? "The shell is still running in this tab. Closing it ends anything running there."
+            : "Claude is still running in this tab. Closing it ends the session."
         alert.addButton(withTitle: "Close Tab")
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: sender) { response in

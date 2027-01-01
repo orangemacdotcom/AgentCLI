@@ -13,6 +13,13 @@ struct RunOption: Codable, Hashable, Identifiable {
     var id: String { label + "\u{1F}" + prompt }
     var needsInput: Bool { prompt.contains("{input}") }
 
+    /// False when there's nothing to choose between: no options, or only the generic "Run"
+    /// that the lookup returns for an agent whose definition describes none.
+    static func offersChoice(_ options: [RunOption]) -> Bool {
+        guard let only = options.first, options.count == 1 else { return !options.isEmpty }
+        return only.needsInput || only.label != "Run"
+    }
+
     func resolvedPrompt(with text: String) -> String {
         prompt.replacingOccurrences(of: "{input}", with: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }

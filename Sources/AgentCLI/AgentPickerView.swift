@@ -72,11 +72,14 @@ struct AgentPickerView: View {
 
             ScrollViewReader { proxy in
                 List(filtered, selection: $selection) { agent in
-                    AgentRow(agent: agent, status: status(for: agent)).tag(agent.id).id(agent.id)
+                    AgentRow(agent: agent, status: status(for: agent))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                        // A click opens; the arrow keys only move the selection.
+                        .onTapGesture { selection = agent.id; open(agent.id) }
+                        .tag(agent.id).id(agent.id)
                 }
                 .listStyle(.inset(alternatesRowBackgrounds: false))
-                .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() },
-                             primaryAction: { ids in open(ids.first) })
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                 .overlay {
@@ -130,15 +133,22 @@ struct AgentPickerView: View {
             }
 
             HStack {
-                Text("Type to search, use the arrow keys, then press Return to choose how it runs")
+                Text("Click an agent, or type to search and press Return")
                     .font(.callout)
                     .foregroundStyle(.tertiary)
                 Spacer()
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Next") { open(selection) }
+                Button("New Terminal Session") {
+                    onOpen(LaunchChoice(agent: .terminal, directory: directory, prompt: nil, runLabel: nil))
+                }
+            }
+            // Return opens the selected agent wherever the keyboard focus is.
+            .background {
+                Button("Open") { open(selection) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(selection == nil)
+                    .opacity(0)
+                    .accessibilityHidden(true)
             }
         }
         .padding(28)
@@ -192,12 +202,21 @@ struct AgentPickerView: View {
 
     private func open(_ id: String?) {
         guard let id, let agent = agents.first(where: { $0.id == id }) else { return }
-        if agent.cliName == nil {
-            // Plain Claude has no run options: open it straight away.
+        if !hasChoices(agent) {
+            // Nothing to choose between: open it straight away.
             onOpen(LaunchChoice(agent: agent, directory: directory, prompt: nil, runLabel: nil))
         } else {
             chosen = agent
         }
+    }
+
+    /// False when we already know there's nothing to ask: plain Claude, run options turned
+    /// off, or an agent whose definition describes none. An agent not read yet gets the
+    /// options screen, which opens it if the answer turns out to be "none".
+    private func hasChoices(_ agent: Agent) -> Bool {
+        guard agent.cliName != nil, AppSettings.shared.useClaudeForRunOptions else { return false }
+        guard let cached = AgentOptionsStore.shared.cachedOptions(for: agent) else { return true }
+        return RunOption.offersChoice(cached)
     }
 
     private func chooseFolder() {
@@ -376,19 +395,20 @@ private struct RunOptionsView: View {
                 }
                 ForEach(options) { option in
                     OptionRow(title: option.label, detail: option.detail, prompt: option.prompt)
+                        .clickable { click(option.id) }
                         .tag(option.id).id(option.id)
                 }
                 OptionRow(title: "Custom instructions…",
                           detail: "Type your own first message for \(agent.displayName).", prompt: nil)
+                    .clickable { click(Self.customID) }
                     .tag(Self.customID).id(Self.customID)
                 OptionRow(title: "Just open",
                           detail: "Start \(agent.displayName) and wait for you to type.", prompt: nil)
+                    .clickable { click(Self.openID) }
                     .tag(Self.openID).id(Self.openID)
             }
             .listStyle(.inset(alternatesRowBackgrounds: false))
             .focused($listFocused)
-            .contextMenu(forSelectionType: String.self, menu: { _ in EmptyView() },
-                         primaryAction: { ids in if let id = ids.first, !needsInput(id) { run(id) } })
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
             .onAppear { scrollToTop(proxy) }
@@ -492,7 +512,14 @@ private struct RunOptionsView: View {
         load = .loading
         AgentOptionsStore.shared.options(for: agent, forceRefresh: force) { result in
             switch result {
-            case .success(let opts): apply(opts)
+            case .success(let opts):
+                // The first read found nothing to choose, and you haven't picked a row
+                // while waiting: open the agent. (↻ stays on this screen.)
+                if !force, selection == nil, !RunOption.offersChoice(opts) {
+                    onRun(LaunchChoice(agent: agent, directory: directory, prompt: nil, runLabel: nil))
+                } else {
+                    apply(opts)
+                }
             case .failure(let error):
                 load = .failed(error.localizedDescription)
                 if selection == nil { selection = Self.openID }
@@ -511,8 +538,16 @@ private struct RunOptionsView: View {
         DispatchQueue.main.async { listFocused = true }
     }
 
+    /// A clicked row starts right away, unless it needs text first.
+    private func click(_ id: String) {
+        // The second half of a double-click on the agent list must not run a row here.
+        guard (NSApp.currentEvent?.clickCount ?? 1) == 1 else { return }
+        selection = id
+        if !needsInput(id) { run(id) }
+    }
+
     private func run(_ id: String?) {
-        guard let id, canRun else { return }
+        guard let id, needsInput(id) ? canRun : true else { return }
         AgentOptionsStore.shared.rememberOption(id, for: agent)
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         switch id {
@@ -525,6 +560,15 @@ private struct RunOptionsView: View {
             onRun(LaunchChoice(agent: agent, directory: directory,
                                prompt: o.resolvedPrompt(with: text), runLabel: o.label))
         }
+    }
+}
+
+private extension View {
+    /// Makes a whole list row respond to a single click.
+    func clickable(_ action: @escaping () -> Void) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
     }
 }
 
