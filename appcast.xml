@@ -7,6 +7,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Updates for Agent CLI</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.2</title>
+      <pubDate>Fri, 01 Jan 2027 20:59:51 GMT</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/orangemacdotcom/AgentCLI/releases/tag/v1.0.2</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<ul><li><b>Open agents in one click.</b> Click an agent to see its options, or to start it straight away when there is nothing to choose. Click an option to start it, unless it needs input.</li><li><b>Terminal tabs.</b> <b>New Terminal Session</b> on the agent picker opens a bash shell in your chosen folder, with your theme and a margin around the text.</li><li><b>Rust version (preview).</b> An experimental version in Rust with Tauri, in <code>app/</code>, for macOS, Windows and Linux. The Mac app stays in Swift. See <a href="#rust-version-preview">Rust version</a>.</li></ul>]]></description>
+      <enclosure url="https://github.com/orangemacdotcom/AgentCLI/releases/download/v1.0.2/Agent-CLI.zip" type="application/octet-stream" sparkle:edSignature="R4UbeIGE07hf0861ichsgY9BB8mAB5OMxKl9KuVAOQN9ocvU/Qsn8c82foZ5lzQvokHHFr6/de0PCRTO9XCPAQ==" length="7461933"></enclosure>
+    </item>
+    <item>
       <title>Version 1.0.1</title>
       <pubDate>Mon, 21 Dec 2026 22:21:54 GMT</pubDate>
       <sparkle:version>2</sparkle:version>
@@ -28,6 +38,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: TyA5idFhxvwcJgdCTBSqJprLNWZyXsMEkBifD+ERjEJof3tpWIZQxpVQYW0eruDXIyEzNl0t/Ore7okPkEVRBg==
-length: 4254
+edSignature: +c62R0ZiGyjDz+EPnVUEg2y6XzsN6oQdg8Lr2O3NE3tpipwfcvXzf/qAd6/qkW69nmeu0f7ZlAUp0eDpLm1RDA==
+length: 5589
 -->
